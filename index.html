@@ -259,7 +259,7 @@ window.addEventListener('load', function() {
 });
 
 function startAuth() {
-  var clientId = window.SLACK_CLIENT_ID || '241366759330.11828649419415';
+  var clientId = window.SLACK_CLIENT_ID || 'YOUR_CLIENT_ID_HERE';
   var redirectUri = encodeURIComponent(window.location.origin + '/.netlify/functions/slack-callback');
   var userScopes = 'lists:read,files:read';
   window.location.href = 'https://slack.com/oauth/v2/authorize?client_id=' + clientId + '&scope=&user_scope=' + userScopes + '&redirect_uri=' + redirectUri;
