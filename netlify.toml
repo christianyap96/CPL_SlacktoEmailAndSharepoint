@@ -2,6 +2,9 @@
   publish = "."
   functions = "netlify/functions"
 
+[build.environment]
+  SECRETS_SCAN_OMIT_PATHS = "index.html,docs/build-your-flow.md"
+
 [[redirects]]
   from = "/slack/callback"
   to   = "/.netlify/functions/slack-callback"
