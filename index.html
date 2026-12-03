@@ -42,16 +42,11 @@ input:focus{border-color:#818cf8;box-shadow:0 0 0 3px rgba(129,140,248,.12)}
 .list-card .lname{font-size:13px;font-weight:600;color:#1a1a2e}
 .list-card .lid{font-family:monospace;font-size:11px;color:#94a3b8;margin-top:3px}
 .list-card .lchan{font-size:11px;color:#64748b;margin-top:2px}
-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+table{width:100%;border-collapse:collapse;font-size:13px}
 th{background:#f8fafc;padding:9px 12px;text-align:left;font-weight:600;color:#475569;border-bottom:2px solid #e2e8f0;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
-th:nth-child(1){width:140px}
-th:nth-child(2){width:140px}
-th:nth-child(3){width:auto}
-th:nth-child(4){width:70px}
-th:nth-child(5){width:160px}
-td{padding:9px 12px;border-bottom:1px solid #f1f5f9;vertical-align:middle;overflow:hidden}
-.fid{font-family:monospace;font-size:11px;background:#f1f5f9;padding:2px 6px;border-radius:3px;color:#475569;display:inline-block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
-.sample{font-size:11px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+td{padding:9px 12px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+.fid{font-family:monospace;font-size:11px;background:#f1f5f9;padding:2px 6px;border-radius:3px;color:#475569}
+.sample{font-size:11px;color:#94a3b8;word-break:break-word;white-space:normal}
 select{font-size:12px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:5px;background:#fff;width:100%;outline:none}
 select:focus{border-color:#818cf8}
 .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
@@ -135,7 +130,7 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
     <h2>Map your fields</h2>
     <p class="sub">Fields auto-detected from your list. Assign each a semantic role &mdash; items marked <span style="font-size:10px;color:#059669;font-weight:600">auto</span> were guessed from the name, confirm or change them.</p>
     <table>
-      <thead><tr><th>Field ID</th><th>Detected name</th><th style="display:none">Sample values</th><th>Type</th><th>Semantic role</th></tr></thead>
+      <thead><tr><th>Field ID</th><th>Detected name</th><th>Sample values</th><th>Type</th><th>Semantic role</th></tr></thead>
       <tbody id="fieldTableBody"></tbody>
     </table>
   </div>
@@ -223,6 +218,18 @@ var fieldRoles = {};
 var optionMaps = {};
 var selectedListId = '';
 var selectedListName = '';
+
+// Friendly name overrides for known field IDs (add your own here)
+var FIELD_NAME_MAP = {
+  'Col0A7JJ9MK2R': 'Priority',
+  'Col0A810F5ZA5': 'Action Item',
+  'Col0A7FKQ1BCK': 'Status',
+  'Col0A7FLW7X6F': 'Owner',
+  'Col0A7RL89T5J': 'Assigned To (user ID)',
+  'Col0A76K4QYUF': 'Due Date',
+  'Col0A7RL9SLRJ': 'Stakeholders',
+  'Col0A7JKJSLPP': 'Notes'
+};
 
 var ROLES = ['-- skip --','title','status','next_steps','owner','priority','due_date','notes','requestor'];
 var ROLE_LABELS = {
@@ -348,7 +355,7 @@ function parseItems(items) {
   items.forEach(function(item) {
     (item.fields || []).forEach(function(f) {
       var key = f.key || f.id; if (!key) return;
-      if (!fmap[key]) fmap[key] = { id: key, name: f.name || f.label || key, samples: [], type: 'text', options: {} };
+      if (!fmap[key]) fmap[key] = { id: key, name: FIELD_NAME_MAP[key] || f.name || f.label || key, samples: [], type: 'text', options: {} };
       if (f.value && typeof f.value === 'string' && f.value.startsWith('Opt')) {
         fmap[key].type = 'select';
         fmap[key].options[f.value] = f.label || f.text || f.value;
@@ -389,7 +396,7 @@ function renderFieldTable() {
     var tr = document.createElement('tr');
     tr.innerHTML = '<td><span class="fid">' + f.id + '</span></td>'
       + '<td>' + f.name + (auto ? '<span class="auto-tag"> auto</span>' : '') + '</td>'
-      + '<td style="display:none"><span class="sample" title="' + sampleText + '">' + sampleText + '</span></td>'
+      + '<td><span class="sample" title="' + sampleText + '">' + sampleText + '</span></td>'
       + '<td><span class="badge ' + (f.type==='select' ? 'b-purple">Select' : 'b-blue">Text') + '</span></td>'
       + '<td><select data-fid="' + f.id + '" onchange="fieldRoles[this.dataset.fid]=this.value;renderOptTable();updateHint()">' + opts + '</select></td>';
     tb.appendChild(tr);
