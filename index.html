@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slack List → Power Automate Configurator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f5f7;color:#1a1a2e;min-height:100vh}
+.header{background:linear-gradient(135deg,#1a1a2e,#312e81);color:#fff;padding:28px 32px 24px}
+.header h1{font-size:21px;font-weight:700;letter-spacing:-.3px}
+.header p{font-size:13px;color:#a5b4fc;margin-top:5px}
+.steps-bar{display:flex;background:#16213e;padding:0 24px;overflow-x:auto}
+.step-tab{padding:13px 18px;font-size:12px;font-weight:600;color:#64748b;white-space:nowrap;border-bottom:3px solid transparent;transition:.2s}
+.step-tab.active{color:#fff;border-bottom-color:#818cf8}
+.step-tab.done{color:#6ee7b7}
+.wrap{max-width:860px;margin:28px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;border:1px solid #e2e8f0;padding:26px;margin-bottom:18px}
+.card h2{font-size:15px;font-weight:700;color:#1a1a2e;margin-bottom:5px}
+.sub{font-size:13px;color:#64748b;line-height:1.6;margin-bottom:18px}
+.auth-box{text-align:center;padding:40px 24px}
+.auth-box .logo{font-size:48px;margin-bottom:16px}
+.auth-box h2{font-size:20px;font-weight:700;margin-bottom:8px}
+.auth-box p{font-size:14px;color:#64748b;max-width:420px;margin:0 auto 24px}
+.slack-btn{display:inline-flex;align-items:center;gap:10px;background:#4a154b;color:#fff;padding:13px 24px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;border:none;cursor:pointer;transition:.15s}
+.slack-btn:hover{background:#611f69}
+.slack-btn svg{width:20px;height:20px}
+.auth-error{background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 14px;color:#991b1b;font-size:13px;margin:12px auto;max-width:400px}
+.list-input-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+input[type=text],input[type=email],input[type=time]{padding:9px 12px;border:1px solid #e2e8f0;border-radius:6px;font-size:13px;outline:none;color:#1a1a2e;width:100%}
+input:focus{border-color:#818cf8;box-shadow:0 0 0 3px rgba(129,140,248,.12)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:.15s}
+.btn-primary{background:#6366f1;color:#fff}.btn-primary:hover{background:#4f46e5}
+.btn-secondary{background:#f8fafc;color:#475569;border:1px solid #e2e8f0}.btn-secondary:hover{background:#f1f5f9}
+.btn-green{background:#059669;color:#fff}.btn-green:hover{background:#047857}
+.btn-row{display:flex;gap:10px;margin-top:20px;align-items:center;flex-wrap:wrap}
+.hint{font-size:11px;color:#94a3b8;margin-left:auto}
+.list-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:4px}
+.list-card{border:2px solid #e2e8f0;border-radius:8px;padding:14px;cursor:pointer;transition:.15s}
+.list-card:hover{border-color:#818cf8;background:#fafafe}
+.list-card.selected{border-color:#6366f1;background:#eef2ff}
+.list-card .lname{font-size:13px;font-weight:600;color:#1a1a2e}
+.list-card .lid{font-family:monospace;font-size:11px;color:#94a3b8;margin-top:3px}
+.list-card .lchan{font-size:11px;color:#64748b;margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f8fafc;padding:9px 12px;text-align:left;font-weight:600;color:#475569;border-bottom:2px solid #e2e8f0;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+td{padding:9px 12px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.fid{font-family:monospace;font-size:11px;background:#f1f5f9;padding:2px 6px;border-radius:3px;color:#475569}
+.sample{font-size:11px;color:#94a3b8;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+select{font-size:12px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:5px;background:#fff;width:100%;outline:none}
+select:focus{border-color:#818cf8}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.b-blue{background:#eff6ff;color:#1d4ed8}.b-purple{background:#f5f3ff;color:#6d28d9}
+.auto-tag{font-size:10px;color:#059669;font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px}
+.fg{margin-bottom:14px}
+.sec{font-size:12px;font-weight:700;color:#1a1a2e;padding:14px 0 8px;border-bottom:1px solid #e2e8f0;margin-bottom:14px;text-transform:uppercase;letter-spacing:.5px}
+.sum-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+.sum-row:last-child{border:none}
+.sk{color:#64748b}.sv{font-weight:600;text-align:right;max-width:60%;word-break:break-all}
+.dl-box{text-align:center;padding:28px;background:#f8fafc;border-radius:8px;border:2px dashed #c7d2fe;margin-bottom:16px}
+.dl-box .icon{font-size:36px;margin-bottom:10px}
+.steps-guide{background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:14px 16px;font-size:12px;color:#78350f;line-height:1.8;margin-top:14px}
+.steps-guide ol{padding-left:16px}
+.error{background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 14px;color:#991b1b;font-size:13px;margin-top:8px}
+.hidden{display:none!important}
+.loading{color:#6366f1;font-size:13px;font-weight:600;margin-top:8px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Slack List &rarr; Power Automate Configurator</h1>
+  <p>Connect once &middot; pick your list &middot; download a ready-to-import flow JSON</p>
+</div>
+
+<div class="steps-bar">
+  <div class="step-tab active" id="tab1">1 &middot; Connect Slack</div>
+  <div class="step-tab" id="tab2">2 &middot; Pick a List</div>
+  <div class="step-tab" id="tab3">3 &middot; Map Fields</div>
+  <div class="step-tab" id="tab4">4 &middot; Configure</div>
+  <div class="step-tab" id="tab5">5 &middot; Download</div>
+</div>
+
+<div class="wrap">
+
+<!-- STEP 1 -->
+<div id="step1">
+  <div class="card">
+    <div class="auth-box">
+      <div class="logo">&#128272;</div>
+      <h2>Connect your Slack account</h2>
+      <p>Authorize the List Export app to read your Slack Lists. You only see lists you already have access to &mdash; Slack enforces your own permissions.</p>
+      <div id="authError" class="auth-error hidden"></div>
+      <button class="slack-btn" onclick="startAuth()">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zM18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zM15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/></svg>
+        Sign in with Slack
+      </button>
+      <p style="font-size:11px;color:#94a3b8;margin-top:16px">Your token stays in your browser session only &mdash; it is never stored on any server.</p>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 2 -->
+<div id="step2" class="hidden">
+  <div class="card">
+    <h2>Pick a Slack List</h2>
+    <p class="sub">Connected as <strong id="connectedUser" style="color:#6366f1"></strong>. Enter a list ID directly or fetch all your lists.</p>
+    <div class="list-input-row">
+      <input type="text" id="manualListId" placeholder="Paste a list ID, e.g. F0A7RJAN65A" style="max-width:280px;width:280px;flex:0 0 auto">
+      <button class="btn btn-primary" onclick="fetchWithId()">Fetch this list</button>
+      <button class="btn btn-secondary" onclick="fetchAllLists()">&#8595; Show all my lists</button>
+    </div>
+    <div id="listPickerWrap" class="hidden">
+      <p style="font-size:12px;font-weight:600;color:#475569;margin-bottom:10px">Your lists:</p>
+      <div class="list-picker" id="listPicker"></div>
+      <div class="btn-row" style="margin-top:14px">
+        <button class="btn btn-primary" onclick="confirmListPick()">Use selected list &rarr;</button>
+      </div>
+    </div>
+    <div id="fetchError" class="error hidden"></div>
+    <div id="fetchLoading" class="loading hidden">Fetching from Slack&hellip;</div>
+  </div>
+</div>
+
+<!-- STEP 3 -->
+<div id="step3" class="hidden">
+  <div class="card">
+    <h2>Map your fields</h2>
+    <p class="sub">Fields auto-detected from your list. Assign each a semantic role &mdash; items marked <span style="font-size:10px;color:#059669;font-weight:600">auto</span> were guessed from the name, confirm or change them.</p>
+    <table>
+      <thead><tr><th>Field ID</th><th>Detected name</th><th>Sample values</th><th>Type</th><th>Semantic role</th></tr></thead>
+      <tbody id="fieldTableBody"></tbody>
+    </table>
+  </div>
+  <div class="card hidden" id="statusMapCard">
+    <h2>Map status options</h2>
+    <p class="sub">Your status field uses these option IDs. Map them to standard labels for the flow's filters and email.</p>
+    <table>
+      <thead><tr><th>Option ID</th><th>Label in Slack</th><th>Standard state</th></tr></thead>
+      <tbody id="optTableBody"></tbody>
+    </table>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" onclick="goStep(2)">&larr; Back</button>
+    <button class="btn btn-primary" onclick="goStep(4)">&rarr; Configure</button>
+    <span class="hint" id="mappingHint"></span>
+  </div>
+</div>
+
+<!-- STEP 4 -->
+<div id="step4" class="hidden">
+  <div class="card">
+    <h2>Configure your flow</h2>
+    <p class="sub">These values are written directly into the generated flow JSON.</p>
+    <div class="sec">Email</div>
+    <div class="grid2">
+      <div class="fg"><label>Send report to *</label><input type="email" id="cfgEmail" placeholder="you@company.com"></div>
+      <div class="fg"><label>Report title</label><input type="text" id="cfgTitle" placeholder="Weekly ACE Services Report"></div>
+    </div>
+    <div class="sec">Schedule</div>
+    <div class="grid2">
+      <div class="fg"><label>Day of week</label>
+        <select id="cfgDay"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select>
+      </div>
+      <div class="fg"><label>Time (24h, Eastern)</label><input type="time" id="cfgTime" value="09:00"></div>
+    </div>
+    <div class="sec">SharePoint <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; optional, for archiving reports</span></div>
+    <div class="fg"><label>SharePoint site URL</label><input type="text" id="cfgSpSite" placeholder="https://yourcompany.sharepoint.com/sites/YourSite"></div>
+    <div class="fg"><label>Folder path</label><input type="text" id="cfgSpPath" placeholder="/Documents/Weekly Reports"></div>
+    <div class="sec">Dynatrace Bizevents <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; optional, for tracking</span></div>
+    <div class="fg"><label>Dynatrace environment URL</label><input type="text" id="cfgDtUrl" placeholder="https://abc12345.live.dynatrace.com"></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" onclick="goStep(3)">&larr; Back</button>
+    <button class="btn btn-primary" onclick="goStep(5)">&rarr; Review &amp; Download</button>
+  </div>
+</div>
+
+<!-- STEP 5 -->
+<div id="step5" class="hidden">
+  <div class="card">
+    <h2>Your flow is ready</h2>
+    <div id="summaryRows"></div>
+  </div>
+  <div class="card">
+    <div class="dl-box">
+      <div class="icon">&#128230;</div>
+      <button class="btn btn-green" style="font-size:15px;padding:14px 32px" onclick="downloadFlow()">&#8595; Download Power Automate Flow JSON</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Import via Power Automate &rarr; My Flows &rarr; Import (or paste in the Advanced editor)</p>
+    </div>
+    <div class="steps-guide">
+      <strong>After importing:</strong>
+      <ol>
+        <li>Open the flow &mdash; Power Automate will prompt you to connect <strong>Office 365 Outlook</strong> and <strong>SharePoint</strong></li>
+        <li>Find <strong>STEP_1_Token_Rotation_Placeholder</strong> &mdash; replace it with your refresh-token steps (see <code>docs/build-your-flow.md</code> &rarr; Section 2)</li>
+        <li>In <strong>STEP_2_HTTP_Fetch_List</strong>, replace <code>YOUR_XOXP_TOKEN_HERE</code> with your <code>xoxp-</code> user token (or wire up token rotation)</li>
+        <li>Run a manual test &mdash; verify the email arrives and the HTML looks correct</li>
+        <li>Turn on the recurrence trigger</li>
+        <li>&#9888;&#65039; Move all tokens/secrets to Azure Key Vault before sharing the flow file with anyone</li>
+      </ol>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" onclick="goStep(4)">&larr; Back</button>
+    <button class="btn btn-secondary" onclick="startOver()">&#8635; Configure another list</button>
+  </div>
+</div>
+
+</div>
+
+<script>
+var slackToken = '';
+var slackUid = '';
+var detectedFields = [];
+var fieldRoles = {};
+var optionMaps = {};
+var selectedListId = '';
+var selectedListName = '';
+
+var ROLES = ['-- skip --','title','status','next_steps','owner','priority','due_date','notes','requestor'];
+var ROLE_LABELS = {
+  '-- skip --': '-- skip --',
+  'title': 'Title / Name',
+  'status': 'Status',
+  'next_steps': 'Next Steps',
+  'owner': 'Owner',
+  'priority': 'Priority',
+  'due_date': 'Due Date',
+  'notes': 'Notes',
+  'requestor': 'Requestor'
+};
+var STD_STATES = ['In Progress','Open','On-Hold','Closed','Done','-- other --'];
+
+window.addEventListener('load', function() {
+  var hash = location.hash.slice(1);
+  var params = new URLSearchParams(hash);
+  var authError = new URLSearchParams(location.search).get('auth_error');
+  if (authError) {
+    var el = document.getElementById('authError');
+    el.textContent = 'Slack auth failed: ' + authError;
+    el.className = 'auth-error';
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
+  if (params.get('token')) {
+    slackToken = decodeURIComponent(params.get('token'));
+    slackUid = params.get('uid') || 'you';
+    history.replaceState(null, '', location.pathname);
+    document.getElementById('connectedUser').textContent = slackUid;
+    goStep(2);
+  }
+});
+
+function startAuth() {
+  var clientId = window.SLACK_CLIENT_ID || 'YOUR_CLIENT_ID_HERE';
+  var redirectUri = encodeURIComponent(window.location.origin + '/.netlify/functions/slack-callback');
+  var userScopes = 'lists:read,files:read';
+  window.location.href = 'https://slack.com/oauth/v2/authorize?client_id=' + clientId + '&scope=&user_scope=' + userScopes + '&redirect_uri=' + redirectUri;
+}
+
+function fetchAllLists() {
+  setFetchUI(true);
+  slackCall('slackLists.list', {}).then(function(data) {
+    if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
+    var lists = data.lists || [];
+    if (!lists.length) { showFetchErr('No lists found for your account.'); return; }
+    renderListPicker(lists);
+    document.getElementById('listPickerWrap').className = '';
+  }).catch(function(e) { showFetchErr(e.message); })
+  .finally(function() { setFetchUI(false); });
+}
+
+function renderListPicker(lists) {
+  var wrap = document.getElementById('listPicker');
+  wrap.innerHTML = '';
+  lists.forEach(function(l) {
+    var d = document.createElement('div');
+    d.className = 'list-card';
+    d.dataset.id = l.id || l.file_id || '';
+    d.dataset.name = l.title || l.name || l.id || '';
+    d.innerHTML = '<div class="lname">' + (l.title || l.name || 'Untitled') + '</div>'
+      + '<div class="lid">' + (l.id || l.file_id || '') + '</div>'
+      + '<div class="lchan">' + (l.channel ? '#' + l.channel : '') + '</div>';
+    d.onclick = function() {
+      document.querySelectorAll('.list-card').forEach(function(c) { c.classList.remove('selected'); });
+      d.classList.add('selected');
+    };
+    wrap.appendChild(d);
+  });
+}
+
+function confirmListPick() {
+  var sel = document.querySelector('.list-card.selected');
+  if (!sel) { alert('Select a list first.'); return; }
+  selectedListId = sel.dataset.id;
+  selectedListName = sel.dataset.name;
+  loadListItems(selectedListId);
+}
+
+function fetchWithId() {
+  var id = document.getElementById('manualListId').value.trim();
+  if (!id) { showFetchErr('Enter a list ID first.'); return; }
+  selectedListId = id;
+  selectedListName = id;
+  loadListItems(id);
+}
+
+function loadListItems(listId) {
+  setFetchUI(true);
+  slackCall('slackLists.items.list', { list_id: listId }).then(function(data) {
+    if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
+    parseItems(data.items || []);
+    if (!document.getElementById('cfgTitle').value) {
+      document.getElementById('cfgTitle').value = selectedListName + ' Weekly Report';
+    }
+    goStep(3);
+  }).catch(function(e) { showFetchErr(e.message); })
+  .finally(function() { setFetchUI(false); });
+}
+
+function slackCall(method, body) {
+  return fetch('https://slack.com/api/' + method, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + slackToken, 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(body)
+  }).then(function(r) { return r.json(); });
+}
+
+function setFetchUI(loading) {
+  document.getElementById('fetchLoading').className = loading ? 'loading' : 'loading hidden';
+  document.getElementById('fetchError').className = 'error hidden';
+}
+function showFetchErr(msg) {
+  var el = document.getElementById('fetchError');
+  el.textContent = msg; el.className = 'error'; setFetchUI(false);
+}
+
+function parseItems(items) {
+  var fmap = {};
+  items.forEach(function(item) {
+    (item.fields || []).forEach(function(f) {
+      var key = f.key || f.id; if (!key) return;
+      if (!fmap[key]) fmap[key] = { id: key, name: f.name || f.label || key, samples: [], type: 'text', options: {} };
+      if (f.value && typeof f.value === 'string' && f.value.startsWith('Opt')) {
+        fmap[key].type = 'select';
+        fmap[key].options[f.value] = f.label || f.text || f.value;
+      } else {
+        var v = f.text != null ? String(f.text) : (f.value != null ? String(f.value) : '');
+        if (v && fmap[key].samples.indexOf(v) === -1 && fmap[key].samples.length < 3) fmap[key].samples.push(v);
+      }
+    });
+  });
+  detectedFields = Object.values(fmap);
+  fieldRoles = {};
+  var h = {
+    title: /name|title|action|item|task/i, status: /status|state/i,
+    next_steps: /next.?step|follow/i, owner: /owner|assign/i,
+    priority: /prio/i, due_date: /due|date|deadline/i,
+    notes: /note|comment/i, requestor: /request|hca/i
+  };
+  detectedFields.forEach(function(f) {
+    var matched = false;
+    Object.keys(h).forEach(function(role) {
+      if (!matched && (h[role].test(f.name) || h[role].test(f.id))) { fieldRoles[f.id] = role; matched = true; }
+    });
+    if (!matched) fieldRoles[f.id] = '-- skip --';
+  });
+  renderFieldTable();
+  renderOptTable();
+}
+
+function renderFieldTable() {
+  var tb = document.getElementById('fieldTableBody');
+  tb.innerHTML = '';
+  detectedFields.forEach(function(f) {
+    var auto = fieldRoles[f.id] && fieldRoles[f.id] !== '-- skip --';
+    var opts = ROLES.map(function(r) {
+      return '<option value="' + r + '"' + (fieldRoles[f.id] === r ? ' selected' : '') + '>' + (ROLE_LABELS[r] || r) + '</option>';
+    }).join('');
+    var sampleText = f.type === 'select' ? Object.values(f.options).slice(0,2).join(', ') : (f.samples||[]).slice(0,2).join(', ') || '--';
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><span class="fid">' + f.id + '</span></td>'
+      + '<td>' + f.name + (auto ? '<span class="auto-tag"> auto</span>' : '') + '</td>'
+      + '<td><span class="sample" title="' + sampleText + '">' + sampleText + '</span></td>'
+      + '<td><span class="badge ' + (f.type==='select' ? 'b-purple">Select' : 'b-blue">Text') + '</span></td>'
+      + '<td><select data-fid="' + f.id + '" onchange="fieldRoles[this.dataset.fid]=this.value;renderOptTable();updateHint()">' + opts + '</select></td>';
+    tb.appendChild(tr);
+  });
+  updateHint();
+}
+
+function renderOptTable() {
+  var card = document.getElementById('statusMapCard');
+  var tb = document.getElementById('optTableBody');
+  tb.innerHTML = '';
+  var sf = null;
+  detectedFields.forEach(function(f) { if (fieldRoles[f.id]==='status' && f.type==='select') sf = f; });
+  if (!sf) { card.className = 'card hidden'; return; }
+  card.className = 'card';
+  Object.keys(sf.options).forEach(function(id) {
+    var lbl = sf.options[id];
+    if (!optionMaps[id]) {
+      if (/progress|active/i.test(lbl)) optionMaps[id]='In Progress';
+      else if (/hold|pause/i.test(lbl)) optionMaps[id]='On-Hold';
+      else if (/close|done|complete/i.test(lbl)) optionMaps[id]='Closed';
+      else if (/open|new/i.test(lbl)) optionMaps[id]='Open';
+      else optionMaps[id]=lbl;
+    }
+    var opts = STD_STATES.map(function(s) { return '<option value="' + s + '"' + (optionMaps[id]===s?' selected':'') + '>' + s + '</option>'; }).join('');
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><span class="fid">' + id + '</span></td><td><strong>' + lbl + '</strong></td>'
+      + '<td><select data-oid="' + id + '" onchange="optionMaps[this.dataset.oid]=this.value">' + opts + '</select></td>';
+    tb.appendChild(tr);
+  });
+}
+
+function updateHint() {
+  var n = 0;
+  Object.values(fieldRoles).forEach(function(r) { if (r !== '-- skip --') n++; });
+  document.getElementById('mappingHint').textContent = n + ' of ' + detectedFields.length + ' fields mapped';
+}
+
+function renderSummary() {
+  var c = getCfg();
+  var active = [];
+  detectedFields.forEach(function(f) { if (fieldRoles[f.id] !== '-- skip --') active.push(ROLE_LABELS[fieldRoles[f.id]] || fieldRoles[f.id]); });
+  var statusF = null;
+  detectedFields.forEach(function(f) { if (fieldRoles[f.id]==='status') statusF = f; });
+  var opts = statusF ? Object.values(optionMaps).join(', ') : 'none';
+  var rows = [
+    ['List ID', selectedListId], ['Recipient', c.email], ['Title', c.title],
+    ['Schedule', c.day + ' at ' + c.time + ' ET'],
+    ['Mapped fields', active.join(', ')], ['Status states', opts],
+    ['SharePoint', c.spSite || 'not configured'], ['Dynatrace', c.dtUrl || 'not configured']
+  ];
+  var wrap = document.getElementById('summaryRows');
+  rows.forEach(function(row) {
+    var d = document.createElement('div'); d.className = 'sum-row';
+    d.innerHTML = '<span class="sk">' + row[0] + '</span><span class="sv">' + row[1] + '</span>';
+    wrap.appendChild(d);
+  });
+}
+
+function getCfg() {
+  return {
+    email: document.getElementById('cfgEmail').value.trim(),
+    title: document.getElementById('cfgTitle').value.trim() || 'Weekly Report',
+    day: document.getElementById('cfgDay').value,
+    time: document.getElementById('cfgTime').value || '09:00',
+    spSite: document.getElementById('cfgSpSite').value.trim(),
+    spPath: document.getElementById('cfgSpPath').value.trim() || '/Weekly Reports',
+    dtUrl: document.getElementById('cfgDtUrl').value.trim()
+  };
+}
+
+function xp(fieldId, type) {
+  var acc = type==='select' ? 'value' : 'text';
+  return "@{xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/" + acc + ")')}";
+}
+
+function statusExpr(fieldId) {
+  var sf = null;
+  detectedFields.forEach(function(f) { if (f.id===fieldId) sf=f; });
+  if (!sf) return '';
+  var entries = Object.keys(sf.options).map(function(k) { return [k, sf.options[k]]; });
+  var raw = "xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/value)')";
+  var expr = '';
+  var closes = [];
+  entries.forEach(function(entry, i) {
+    var id = entry[0];
+    var mapped = optionMaps[id] || entry[1];
+    if (i < entries.length - 1) {
+      expr += "if(equals(" + raw + ",'" + id + "'),'" + mapped + "',";
+      closes.push(')');
+    } else {
+      expr += "'" + mapped + "'";
+    }
+  });
+  return '@{' + expr + closes.join('') + '}';
+}
+
+function downloadFlow() {
+  var c = getCfg();
+  var hour = parseInt(c.time.split(':')[0], 10);
+  var tf=null, sf=null, nf=null, of_=null, pf=null, df=null, notesF=null;
+  detectedFields.forEach(function(f) {
+    var r = fieldRoles[f.id];
+    if (r==='title') tf=f; else if (r==='status') sf=f; else if (r==='next_steps') nf=f;
+    else if (r==='owner') of_=f; else if (r==='priority') pf=f; else if (r==='due_date') df=f;
+    else if (r==='notes') notesF=f;
+  });
+
+  var sel = { id: "@item()?['id']" };
+  if (tf) sel.action_item = xp(tf.id, 'text');
+  if (sf) { sel.status_raw = xp(sf.id, 'select'); sel.status = statusExpr(sf.id); }
+  if (nf) sel.next_steps = xp(nf.id, 'text');
+  if (of_) sel.owner = xp(of_.id, 'text');
+  if (pf) sel.priority = xp(pf.id, 'text');
+  if (df) sel.due = xp(df.id, 'text');
+  if (notesF) sel.notes = xp(notesF.id, 'text');
+
+  var closedOptId = null;
+  Object.keys(optionMaps).forEach(function(k) { if (optionMaps[k]==='Closed') closedOptId=k; });
+
+  var t = tf ? "@{items('STEP_8_Build_HTML_Rows')?['action_item']}" : '(no title)';
+  var s = sf ? "@{items('STEP_8_Build_HTML_Rows')?['status']}" : '';
+  var o = of_ ? "@{items('STEP_8_Build_HTML_Rows')?['owner']}" : '';
+  var n = nf ? "@{items('STEP_8_Build_HTML_Rows')?['next_steps']}" : '';
+  var rowTpl = '<tr>'
+    + '<td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:13px">' + t + '</td>'
+    + '<td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:13px">' + s + '</td>'
+    + '<td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:13px">' + o + '</td>'
+    + '<td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:12px;color:#555">' + n + '</td>'
+    + '</tr>';
+
+  var emailBody = '<div style="font-family:sans-serif;max-width:800px">'
+    + '<h2 style="color:#1a1a2e">' + c.title + '</h2>'
+    + '<p style="color:#64748b;font-size:13px">Generated @{formatDateTime(utcNow(),\'dddd, MMMM d yyyy\')}</p>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:16px">'
+    + '<thead><tr style="background:#f8fafc">'
+    + '<th style="padding:8px 12px;text-align:left;border-bottom:2px solid #e2e8f0">Item</th>'
+    + '<th style="padding:8px 12px;text-align:left;border-bottom:2px solid #e2e8f0">Status</th>'
+    + '<th style="padding:8px 12px;text-align:left;border-bottom:2px solid #e2e8f0">Owner</th>'
+    + '<th style="padding:8px 12px;text-align:left;border-bottom:2px solid #e2e8f0">Next Steps</th>'
+    + '</tr></thead>'
+    + '<tbody>@{variables(\'ActiveRowsHTML\')}</tbody></table></div>';
+
+  var actions = {
+    "STEP_1_Token_Rotation_Placeholder": {
+      type: "Compose", runAfter: {},
+      inputs: "REPLACE THIS: Add your Slack OAuth refresh-token rotation steps here. See docs/build-your-flow.md Section 2."
+    },
+    "STEP_2_HTTP_Fetch_List": {
+      type: "Http", runAfter: { "STEP_1_Token_Rotation_Placeholder": ["Succeeded"] },
+      inputs: { method: "POST", uri: "https://slack.com/api/slackLists.items.list",
+        headers: { "Authorization": "Bearer YOUR_XOXP_TOKEN_HERE", "Content-Type": "application/json; charset=utf-8" },
+        body: { list_id: selectedListId } }
+    },
+    "STEP_3_Parse_JSON": {
+      type: "ParseJson", runAfter: { "STEP_2_HTTP_Fetch_List": ["Succeeded"] },
+      inputs: { content: "@body('STEP_2_HTTP_Fetch_List')", schema: { type: "object", properties: { ok: { type: "boolean" }, items: { type: "array" } } } }
+    },
+    "STEP_4_Select_Fields": {
+      type: "Select", runAfter: { "STEP_3_Parse_JSON": ["Succeeded"] },
+      inputs: { from: "@body('STEP_3_Parse_JSON')?['items']", select: sel }
+    },
+    "STEP_5_Filter_Non_Empty": {
+      type: "Query", runAfter: { "STEP_4_Select_Fields": ["Succeeded"] },
+      inputs: { from: "@body('STEP_4_Select_Fields')", where: "@not(equals(item()?['action_item'],''))" }
+    },
+    "STEP_6_Filter_Active": {
+      type: "Query", runAfter: { "STEP_5_Filter_Non_Empty": ["Succeeded"] },
+      inputs: { from: "@body('STEP_5_Filter_Non_Empty')",
+        where: closedOptId ? "@not(equals(item()?['status_raw'],'" + closedOptId + "'))" : "@not(equals(item()?['action_item'],''))" }
+    },
+    "STEP_7_Init_HTML_Var": {
+      type: "InitializeVariable", runAfter: { "STEP_6_Filter_Active": ["Succeeded"] },
+      inputs: { variables: [{ name: "ActiveRowsHTML", type: "string" }] }
+    },
+    "STEP_8_Build_HTML_Rows": {
+      type: "Foreach", runAfter: { "STEP_7_Init_HTML_Var": ["Succeeded"] },
+      foreach: "@body('STEP_6_Filter_Active')",
+      actions: { Append_Row: { type: "AppendToStringVariable", inputs: { name: "ActiveRowsHTML", value: rowTpl } } }
+    },
+    "STEP_9_Send_Email": {
+      type: "ApiConnection", runAfter: { "STEP_8_Build_HTML_Rows": ["Succeeded"] },
+      inputs: {
+        host: { connection: { name: "@parameters('$connections')['office365']['connectionId']" } },
+        method: "post", path: "/v2/Mail",
+        body: { To: c.email, Subject: c.title + " — @{formatDateTime(utcNow(),'MMMM dd, yyyy')}",
+          Body: emailBody, Importance: "Normal", IsHtml: true }
+      }
+    }
+  };
+
+  if (c.spSite) {
+    actions["STEP_10_Save_to_SharePoint"] = {
+      type: "ApiConnection", runAfter: { "STEP_9_Send_Email": ["Succeeded"] },
+      inputs: {
+        host: { connection: { name: "@parameters('$connections')['sharepointonline']['connectionId']" } },
+        method: "post", path: "/datasets/@{encodeURIComponent(encodeURIComponent('" + c.spSite + "'))}/files",
+        body: { folderPath: c.spPath + "/@{formatDateTime(utcNow(),'yyyy')}", name: "Report-@{formatDateTime(utcNow(),'yyyy-MM-dd')}.html", body: "@{body('STEP_9_Send_Email')}" }
+      }
+    };
+  }
+
+  if (c.dtUrl) {
+    actions["STEP_11_Dynatrace_BizEvent"] = {
+      type: "Http", runAfter: { "STEP_9_Send_Email": ["Succeeded"] },
+      inputs: {
+        method: "POST", uri: c.dtUrl + "/api/v2/bizevents/ingest",
+        headers: { "Authorization": "Bearer YOUR_DT_API_TOKEN", "Content-Type": "application/json; charset=utf-8" },
+        body: { "event.type": "list.weekly.report", "event.provider": "slack-list-flow",
+          "list.id": selectedListId, "list.name": c.title, "report.week": "@{formatDateTime(utcNow(),'yyyy-WW')}" }
+      }
+    };
+  }
+
+  var connections = { office365: { connectionId: "/providers/Microsoft.PowerApps/apis/shared_office365", connectionName: "shared_office365", id: "/providers/Microsoft.PowerApps/apis/shared_office365" } };
+  if (c.spSite) connections.sharepointonline = { connectionId: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline", connectionName: "shared_sharepointonline", id: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline" };
+
+  var flow = {
+    definition: {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      contentVersion: "1.0.0.0",
+      parameters: { "$authentication": { defaultValue: {}, type: "SecureObject" }, "$connections": { defaultValue: {}, type: "Object" } },
+      triggers: { Recurrence: { type: "Recurrence", recurrence: { frequency: "Week", interval: 1, timeZone: "Eastern Standard Time", schedule: { weekDays: [c.day], hours: [hour], minutes: [0] } } } },
+      actions: actions
+    },
+    parameters: { "$connections": { value: connections } }
+  };
+
+  var blob = new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'flow-' + (selectedListId||'custom') + '.json'; a.click();
+}
+
+function goStep(n) {
+  if (n===4) {
+    var hasTitle = false;
+    Object.values(fieldRoles).forEach(function(r) { if (r==='title') hasTitle=true; });
+    if (!hasTitle) { alert('Map at least one field as "Title / Name" before continuing.'); return; }
+  }
+  if (n===5) {
+    if (!document.getElementById('cfgEmail').value.trim()) { alert('Enter a recipient email address.'); return; }
+    document.getElementById('summaryRows').innerHTML = '';
+    renderSummary();
+  }
+  [1,2,3,4,5].forEach(function(i) {
+    document.getElementById('step'+i).className = i===n ? '' : 'hidden';
+    var t = document.getElementById('tab'+i);
+    t.className = 'step-tab' + (i===n ? ' active' : i<n ? ' done' : '');
+  });
+}
+
+function startOver() {
+  detectedFields=[]; fieldRoles={}; optionMaps={}; selectedListId=''; selectedListName='';
+  goStep(2);
+}
+</script>
+</body>
+</html>
