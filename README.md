@@ -1,4 +1,4 @@
-# Slack List → Power Automate Weekly Email
+# Slack List → Power Automate Weekly Email Guide
 
 Automate the export of any Slack List to a weekly email (and optionally SharePoint) using Power Automate — no code required. Includes a web configurator that connects to Slack via OAuth, reads your list, maps your fields, and generates a ready-to-import flow JSON.
 
