@@ -254,7 +254,7 @@ window.addEventListener('load', function() {
 });
 
 function startAuth() {
-  var clientId = window.SLACK_CLIENT_ID || '241366759330.11828649419415';
+  var clientId = window.SLACK_CLIENT_ID || 'YOUR_CLIENT_ID_HERE';
   var redirectUri = encodeURIComponent(window.location.origin + '/.netlify/functions/slack-callback');
   var userScopes = 'lists:read,files:read';
   window.location.href = 'https://slack.com/oauth/v2/authorize?client_id=' + clientId + '&scope=&user_scope=' + userScopes + '&redirect_uri=' + redirectUri;
@@ -321,10 +321,11 @@ function loadListItems(listId) {
 }
 
 function slackCall(method, body) {
-  return fetch('https://slack.com/api/' + method, {
+  // Route through Netlify proxy to avoid CORS — Slack's Lists API blocks direct browser calls
+  return fetch('/.netlify/functions/slack-proxy', {
     method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + slackToken, 'Content-Type': 'application/json; charset=utf-8' },
-    body: JSON.stringify(body)
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ method: method, token: slackToken, params: body })
   }).then(function(r) { return r.json(); });
 }
 
