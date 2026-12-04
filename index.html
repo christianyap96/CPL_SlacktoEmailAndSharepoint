@@ -642,7 +642,7 @@ function xp(fieldId, type) {
 // Same as xp() but returns the inner expression only (no @{}) so it can be wrapped
 function xpRaw(fieldId, type) {
   var acc = type==='select' ? 'value' : 'text';
-  return "xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/" + acc + "')'";
+  return "xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/" + acc + ")')";
 }
 
 // Wraps a raw PA expression with replace() calls for all mapped user IDs
