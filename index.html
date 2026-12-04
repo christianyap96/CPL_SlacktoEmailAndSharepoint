@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Slack List → Power Automate Configurator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f5f7;color:#1a1a2e;min-height:100vh}
@@ -49,6 +50,8 @@ td{padding:9px 12px;border-bottom:1px solid #f1f5f9;vertical-align:top}
 .sample{font-size:11px;color:#94a3b8;word-break:break-word;white-space:normal}
 select{font-size:12px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:5px;background:#fff;width:100%;outline:none}
 select:focus{border-color:#818cf8}
+.custom-role-input{font-size:12px;padding:5px 8px;border:1px solid #818cf8;border-radius:5px;width:100%;outline:none;background:#fafafe;color:#1a1a2e}
+.custom-role-input:focus{box-shadow:0 0 0 3px rgba(129,140,248,.12)}
 .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
 .b-blue{background:#eff6ff;color:#1d4ed8}.b-purple{background:#f5f3ff;color:#6d28d9}
 .auto-tag{font-size:10px;color:#059669;font-weight:600;margin-left:4px}
@@ -138,8 +141,16 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
     <h2>Map status options</h2>
     <p class="sub">Your status field uses these option IDs. Map them to standard labels for the flow's filters and email.</p>
     <table>
-      <thead><tr><th>Option ID</th><th>Label in Slack</th><th>Standard state</th></tr></thead>
+      <thead><tr><th>Option ID</th><th>Label in Slack</th><th>Sample items</th><th>Standard state</th></tr></thead>
       <tbody id="optTableBody"></tbody>
+    </table>
+  </div>
+  <div class="card hidden" id="userMapCard">
+    <h2>Map user IDs</h2>
+    <p class="sub">These Slack user IDs were found in your list. Enter a display name for each so the email shows real names instead of IDs.</p>
+    <table>
+      <thead><tr><th>User ID</th><th>Appears in items</th><th>Display name</th></tr></thead>
+      <tbody id="userTableBody"></tbody>
     </table>
   </div>
   <div class="btn-row">
@@ -187,8 +198,8 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
   <div class="card">
     <div class="dl-box">
       <div class="icon">&#128230;</div>
-      <button class="btn btn-green" style="font-size:15px;padding:14px 32px" onclick="downloadFlow()">&#8595; Download Power Automate Flow JSON</button>
-      <p style="font-size:12px;color:#64748b;margin-top:10px">Import via Power Automate &rarr; My Flows &rarr; Import (or paste in the Advanced editor)</p>
+      <button class="btn btn-green" style="font-size:15px;padding:14px 32px" onclick="downloadFlow()">&#8595; Download PA Package (.zip)</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Import via Power Automate &rarr; My Flows &rarr; <strong>Import</strong> &rarr; <strong>Import Package (Legacy)</strong> &rarr; upload the .zip</p>
     </div>
     <div class="steps-guide">
       <strong>After importing:</strong>
@@ -216,8 +227,18 @@ var slackUid = '';
 var detectedFields = [];
 var fieldRoles = {};
 var optionMaps = {};
+var userMaps = {};   // { slackUserId: displayName }
+var detectedUserIds = {}; // { slackUserId: { id, samples: [] } }
 var selectedListId = '';
 var selectedListName = '';
+
+// Friendly name overrides for known status option IDs
+var OPTION_NAME_MAP = {
+  'OptE0MOASMI': 'In Progress',
+  'OptM3R0NEPA': 'On-Hold',
+  'Opt260HLUJM': 'Closed',
+  'OptA2Y681E6': 'Open'
+};
 
 // Friendly name overrides for known field IDs (add your own here)
 var FIELD_NAME_MAP = {
@@ -321,6 +342,8 @@ function fetchWithId() {
 
 function loadListItems(listId) {
   setFetchUI(true);
+  // Reset all mapping state for the new list
+  optionMaps = {}; userMaps = {}; detectedUserIds = {};
   slackCall('slackLists.items.list', { list_id: listId }).then(function(data) {
     if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
     parseItems(data.items || []);
@@ -353,15 +376,66 @@ function showFetchErr(msg) {
 function parseItems(items) {
   var fmap = {};
   items.forEach(function(item) {
+    // First pass: collect all field data
+    var itemTextFields = {}; // key -> text value for this item
     (item.fields || []).forEach(function(f) {
       var key = f.key || f.id; if (!key) return;
       if (!fmap[key]) fmap[key] = { id: key, name: FIELD_NAME_MAP[key] || f.name || f.label || key, samples: [], type: 'text', options: {} };
       if (f.value && typeof f.value === 'string' && f.value.startsWith('Opt')) {
         fmap[key].type = 'select';
-        fmap[key].options[f.value] = f.label || f.text || f.value;
+        // Store both the option ID and any human-readable label Slack returns
+        var optLabel = f.label || f.text || '';
+        if (!fmap[key].options[f.value]) {
+          fmap[key].options[f.value] = { id: f.value, label: optLabel, samples: [] };
+        } else {
+          if (optLabel && !fmap[key].options[f.value].label) fmap[key].options[f.value].label = optLabel;
+          if (!fmap[key].options[f.value].samples) fmap[key].options[f.value].samples = [];
+        }
       } else {
-        var v = f.text != null ? String(f.text) : (f.value != null ? String(f.value) : '');
-        if (v && fmap[key].samples.indexOf(v) === -1 && fmap[key].samples.length < 3) fmap[key].samples.push(v);
+        // Use f.text if non-empty, then f.value — covers user ID fields where text="" but value="U..."
+        var rawText = (f.text != null && String(f.text)) ? String(f.text) : '';
+        var rawVal  = (f.value != null && String(f.value)) ? String(f.value) : '';
+        var v = rawText || rawVal;
+        if (v) {
+          itemTextFields[key] = v;
+          if (fmap[key].samples.indexOf(v) === -1 && fmap[key].samples.length < 5) fmap[key].samples.push(v);
+        }
+        // Also scan f.value directly for user IDs even when f.text is non-empty
+        // (some Slack fields carry both display text and a user ID value)
+        if (rawVal && rawVal !== v) {
+          var extraMatches = rawVal.match(/U[A-Z0-9]{6,11}/g);
+          if (extraMatches && !itemTextFields['__uid_extra__']) itemTextFields['__uid_extra__'] = rawVal;
+        }
+      }
+    });
+    // Second pass: attach item title as a sample to each option used by this item
+    // Get the item's title: use item.name, or the first short text field we found
+    var itemTitle = item.name || item.title || '';
+    if (!itemTitle) {
+      // Fall back to any text field value (pick shortest non-empty one as likely title)
+      Object.values(itemTextFields).forEach(function(v) {
+        if (!itemTitle || (v.length < itemTitle.length && v.length > 2)) itemTitle = v;
+      });
+    }
+    if (itemTitle) {
+      (item.fields || []).forEach(function(f) {
+        var key = f.key || f.id; if (!key) return;
+        if (f.value && typeof f.value === 'string' && f.value.startsWith('Opt') && fmap[key] && fmap[key].options[f.value]) {
+          var sArr = fmap[key].options[f.value].samples;
+          if (sArr.indexOf(itemTitle) === -1 && sArr.length < 3) sArr.push(itemTitle);
+        }
+      });
+    }
+    // Third pass: detect Slack user IDs (U + 6-11 uppercase alphanumeric) in text fields
+    // IDs can be pipe-separated (U018K0YAMD5|U01KS2D6939) or comma-separated
+    Object.values(itemTextFields).forEach(function(val) {
+      var matches = val.match(/U[A-Z0-9]{6,11}/g);
+      if (matches) {
+        matches.forEach(function(uid) {
+          if (!detectedUserIds[uid]) detectedUserIds[uid] = { id: uid, samples: [] };
+          var sArr = detectedUserIds[uid].samples;
+          if (itemTitle && sArr.indexOf(itemTitle) === -1 && sArr.length < 3) sArr.push(itemTitle);
+        });
       }
     });
   });
@@ -382,25 +456,56 @@ function parseItems(items) {
   });
   renderFieldTable();
   renderOptTable();
+  renderUserTable();
 }
 
 function renderFieldTable() {
   var tb = document.getElementById('fieldTableBody');
   tb.innerHTML = '';
   detectedFields.forEach(function(f) {
-    var auto = fieldRoles[f.id] && fieldRoles[f.id] !== '-- skip --';
+    var currentRole = fieldRoles[f.id] || '-- skip --';
+    // A role is "custom" if it's not blank and not one of the predefined ROLES
+    var isCustom = currentRole && ROLES.indexOf(currentRole) === -1;
+    var auto = !isCustom && currentRole && currentRole !== '-- skip --';
+    var selectVal = isCustom ? '-- custom --' : currentRole;
     var opts = ROLES.map(function(r) {
-      return '<option value="' + r + '"' + (fieldRoles[f.id] === r ? ' selected' : '') + '>' + (ROLE_LABELS[r] || r) + '</option>';
+      return '<option value="' + r + '"' + (selectVal === r ? ' selected' : '') + '>' + (ROLE_LABELS[r] || r) + '</option>';
     }).join('');
-    var sampleText = f.type === 'select' ? Object.values(f.options).slice(0,2).join(', ') : (f.samples||[]).slice(0,2).join(', ') || '--';
+    opts += '<option value="-- custom --"' + (isCustom ? ' selected' : '') + '>✏ Custom label…</option>';
+    var sampleText = f.type === 'select'
+      ? Object.values(f.options).slice(0,3).map(function(o) { return (o && o.label) ? o.label : (o && o.id) ? o.id : String(o); }).join(', ')
+      : (f.samples||[]).slice(0,3).join(' · ') || '--';
+    var customVal = isCustom ? currentRole.replace(/"/g, '&quot;') : '';
+    var customHidden = isCustom ? '' : 'display:none;';
     var tr = document.createElement('tr');
     tr.innerHTML = '<td><span class="fid">' + f.id + '</span></td>'
       + '<td>' + f.name + (auto ? '<span class="auto-tag"> auto</span>' : '') + '</td>'
       + '<td><span class="sample" title="' + sampleText + '">' + sampleText + '</span></td>'
       + '<td><span class="badge ' + (f.type==='select' ? 'b-purple">Select' : 'b-blue">Text') + '</span></td>'
-      + '<td><select data-fid="' + f.id + '" onchange="fieldRoles[this.dataset.fid]=this.value;renderOptTable();updateHint()">' + opts + '</select></td>';
+      + '<td>'
+      +   '<select data-fid="' + f.id + '" onchange="onRoleChange(this)">' + opts + '</select>'
+      +   '<input type="text" data-fid="' + f.id + '" class="custom-role-input" placeholder="Enter your label…" value="' + customVal + '"'
+      +     ' style="margin-top:5px;' + customHidden + '" oninput="fieldRoles[this.dataset.fid]=this.value;updateHint()">'
+      + '</td>';
     tb.appendChild(tr);
   });
+  updateHint();
+}
+
+function onRoleChange(sel) {
+  var fid = sel.dataset.fid;
+  var td = sel.parentNode;
+  var customInput = td.querySelector('.custom-role-input');
+  if (sel.value === '-- custom --') {
+    customInput.style.display = 'block';
+    customInput.focus();
+    // Store whatever is currently in the input (may be empty until user types)
+    fieldRoles[fid] = customInput.value || '';
+  } else {
+    customInput.style.display = 'none';
+    fieldRoles[fid] = sel.value;
+  }
+  renderOptTable();
   updateHint();
 }
 
@@ -413,18 +518,72 @@ function renderOptTable() {
   if (!sf) { card.className = 'card hidden'; return; }
   card.className = 'card';
   Object.keys(sf.options).forEach(function(id) {
-    var lbl = sf.options[id];
+    var optObj = sf.options[id];
+    // optObj is { id, label, samples[] }
+    var rawLbl = (optObj && optObj.label) ? optObj.label : id;
+    // Use friendly name if we know this option ID, otherwise use what Slack returned
+    var lbl = OPTION_NAME_MAP[id] || rawLbl;
     if (!optionMaps[id]) {
-      if (/progress|active/i.test(lbl)) optionMaps[id]='In Progress';
+      // Use known mapping first, then fall back to regex heuristics on the label
+      if (OPTION_NAME_MAP[id]) optionMaps[id] = OPTION_NAME_MAP[id];
+      else if (/progress|active/i.test(lbl)) optionMaps[id]='In Progress';
       else if (/hold|pause/i.test(lbl)) optionMaps[id]='On-Hold';
       else if (/close|done|complete/i.test(lbl)) optionMaps[id]='Closed';
       else if (/open|new/i.test(lbl)) optionMaps[id]='Open';
       else optionMaps[id]=lbl;
     }
-    var opts = STD_STATES.map(function(s) { return '<option value="' + s + '"' + (optionMaps[id]===s?' selected':'') + '>' + s + '</option>'; }).join('');
+    var samples = (optObj && optObj.samples && optObj.samples.length) ? optObj.samples : [];
+    var sampleText = samples.length ? samples.join(', ') : '—';
+    var currentMapped = optionMaps[id] || '';
+    var isCustomState = currentMapped && STD_STATES.indexOf(currentMapped) === -1;
+    var selectStateVal = isCustomState ? '-- other --' : currentMapped;
+    var customStateVal = isCustomState ? currentMapped.replace(/"/g, '&quot;') : '';
+    var customStateHidden = isCustomState ? '' : 'display:none;';
+    var opts = STD_STATES.map(function(s) {
+      return '<option value="' + s + '"' + (selectStateVal === s ? ' selected' : '') + '>' + s + '</option>';
+    }).join('');
     var tr = document.createElement('tr');
     tr.innerHTML = '<td><span class="fid">' + id + '</span></td><td><strong>' + lbl + '</strong></td>'
-      + '<td><select data-oid="' + id + '" onchange="optionMaps[this.dataset.oid]=this.value">' + opts + '</select></td>';
+      + '<td style="word-break:break-word;white-space:normal;color:#666;font-size:0.85em">' + sampleText + '</td>'
+      + '<td>'
+      +   '<select data-oid="' + id + '" onchange="onStateChange(this)">' + opts + '</select>'
+      +   '<input type="text" data-oid="' + id + '" class="custom-role-input" placeholder="Enter custom state…" value="' + customStateVal + '"'
+      +     ' style="margin-top:5px;' + customStateHidden + '" oninput="optionMaps[this.dataset.oid]=this.value">'
+      + '</td>';
+    tb.appendChild(tr);
+  });
+}
+
+function onStateChange(sel) {
+  var oid = sel.dataset.oid;
+  var td = sel.parentNode;
+  var customInput = td.querySelector('.custom-role-input');
+  if (sel.value === '-- other --') {
+    customInput.style.display = 'block';
+    customInput.focus();
+    optionMaps[oid] = customInput.value || '';
+  } else {
+    customInput.style.display = 'none';
+    optionMaps[oid] = sel.value;
+  }
+}
+
+function renderUserTable() {
+  var card = document.getElementById('userMapCard');
+  var tb = document.getElementById('userTableBody');
+  tb.innerHTML = '';
+  var ids = Object.keys(detectedUserIds);
+  if (!ids.length) { card.className = 'card hidden'; return; }
+  card.className = 'card';
+  ids.forEach(function(uid) {
+    var info = detectedUserIds[uid];
+    var samples = info.samples.length ? info.samples.join(', ') : '—';
+    var currentName = userMaps[uid] || '';
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><span class="fid">' + uid + '</span></td>'
+      + '<td style="font-size:0.85em;color:#666;word-break:break-word;white-space:normal">' + samples + '</td>'
+      + '<td><input type="text" placeholder="e.g. Christian Yap" value="' + currentName.replace(/"/g, '&quot;') + '"'
+      + ' data-uid="' + uid + '" oninput="userMaps[this.dataset.uid]=this.value" style="width:100%"></td>';
     tb.appendChild(tr);
   });
 }
@@ -473,17 +632,41 @@ function xp(fieldId, type) {
   return "@{xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/" + acc + ")')}";
 }
 
+// Same as xp() but returns the inner expression only (no @{}) so it can be wrapped
+function xpRaw(fieldId, type) {
+  var acc = type==='select' ? 'value' : 'text';
+  return "xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/" + acc + "')'";
+}
+
+// Wraps a raw PA expression with replace() calls for all mapped user IDs
+// so e.g. "U018K0YAMD5" becomes "Christian Yap" in the output
+function userIdReplace(fieldId) {
+  var inner = xpRaw(fieldId, 'text');
+  var entries = Object.keys(userMaps).filter(function(uid) { return userMaps[uid] && userMaps[uid].trim(); });
+  if (!entries.length) return "@{" + inner + "}";
+  var expr = inner;
+  entries.forEach(function(uid) {
+    var name = userMaps[uid].replace(/'/g, "''");
+    expr = "replace(" + expr + ",'" + uid + "','" + name + "')";
+  });
+  return '@{' + expr + '}';
+}
+
 function statusExpr(fieldId) {
   var sf = null;
   detectedFields.forEach(function(f) { if (f.id===fieldId) sf=f; });
   if (!sf) return '';
-  var entries = Object.keys(sf.options).map(function(k) { return [k, sf.options[k]]; });
+  var entries = Object.keys(sf.options).map(function(k) {
+    var optObj = sf.options[k];
+    var lbl = (optObj && optObj.label) ? optObj.label : k;
+    return [k, lbl];
+  });
   var raw = "xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/value)')";
   var expr = '';
   var closes = [];
   entries.forEach(function(entry, i) {
     var id = entry[0];
-    var mapped = optionMaps[id] || entry[1];
+    var mapped = optionMaps[id] || OPTION_NAME_MAP[id] || entry[1];
     if (i < entries.length - 1) {
       expr += "if(equals(" + raw + ",'" + id + "'),'" + mapped + "',";
       closes.push(')');
@@ -509,7 +692,9 @@ function downloadFlow() {
   if (tf) sel.action_item = xp(tf.id, 'text');
   if (sf) { sel.status_raw = xp(sf.id, 'select'); sel.status = statusExpr(sf.id); }
   if (nf) sel.next_steps = xp(nf.id, 'text');
-  if (of_) sel.owner = xp(of_.id, 'text');
+  // Use userIdReplace() for fields that may contain Slack user IDs — it wraps
+  // the XPath expression with replace() calls for every mapped uid → display name
+  if (of_) sel.owner = userIdReplace(of_.id);
   if (pf) sel.priority = xp(pf.id, 'text');
   if (df) sel.due = xp(df.id, 'text');
   if (notesF) sel.notes = xp(notesF.id, 'text');
@@ -611,23 +796,126 @@ function downloadFlow() {
     };
   }
 
-  var connections = { office365: { connectionId: "/providers/Microsoft.PowerApps/apis/shared_office365", connectionName: "shared_office365", id: "/providers/Microsoft.PowerApps/apis/shared_office365" } };
-  if (c.spSite) connections.sharepointonline = { connectionId: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline", connectionName: "shared_sharepointonline", id: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline" };
+  // ── Build the proper PA package zip ──────────────────────────────────────
+  var flowId     = generateUuid();
+  var telemetryId = generateUuid();
+  var o365ApiId  = generateUuid();
+  var o365ConnId = generateUuid();
+  var now        = new Date().toISOString();
+  var title      = c.title || 'Weekly Report Flow';
 
-  var flow = {
-    definition: {
-      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
-      contentVersion: "1.0.0.0",
-      parameters: { "$authentication": { defaultValue: {}, type: "SecureObject" }, "$connections": { defaultValue: {}, type: "Object" } },
-      triggers: { Recurrence: { type: "Recurrence", recurrence: { frequency: "Week", interval: 1, timeZone: "Eastern Standard Time", schedule: { weekDays: [c.day], hours: [hour], minutes: [0] } } } },
-      actions: actions
-    },
-    parameters: { "$connections": { value: connections } }
+  var apisMap = { shared_office365: o365ApiId };
+  var connMap = { shared_office365: o365ConnId };
+  var dependsOn = [o365ApiId, o365ConnId];
+
+  var resourcesObj = {};
+  resourcesObj[o365ApiId] = {
+    id: "/providers/Microsoft.PowerApps/apis/shared_office365",
+    name: "shared_office365", type: "Microsoft.PowerApps/apis",
+    suggestedCreationType: "Existing",
+    details: { displayName: "Office 365 Outlook", iconUri: "https://static.powerapps.com/resource/ppcr/releases/v1.0.1831/1.0.1831.5113/office365/icon.png" },
+    configurableBy: "System", hierarchy: "Child", dependsOn: []
+  };
+  resourcesObj[o365ConnId] = {
+    type: "Microsoft.PowerApps/apis/connections", suggestedCreationType: "Existing", creationType: "Existing",
+    details: { displayName: "Office 365 Outlook", iconUri: "https://static.powerapps.com/resource/ppcr/releases/v1.0.1831/1.0.1831.5113/office365/icon.png" },
+    configurableBy: "User", hierarchy: "Child", dependsOn: [o365ApiId]
   };
 
-  var blob = new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'flow-' + (selectedListId||'custom') + '.json'; a.click();
+  if (c.spSite) {
+    var spApiId  = generateUuid();
+    var spConnId = generateUuid();
+    apisMap.shared_sharepointonline = spApiId;
+    connMap.shared_sharepointonline = spConnId;
+    dependsOn.push(spApiId, spConnId);
+    resourcesObj[spApiId] = {
+      id: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+      name: "shared_sharepointonline", type: "Microsoft.PowerApps/apis",
+      suggestedCreationType: "Existing",
+      details: { displayName: "SharePoint", iconUri: "https://static.powerapps.com/resource/ppcr/releases/v1.0.1834/1.0.1834.5089/sharepointonline/icon.png" },
+      configurableBy: "System", hierarchy: "Child", dependsOn: []
+    };
+    resourcesObj[spConnId] = {
+      type: "Microsoft.PowerApps/apis/connections", suggestedCreationType: "Existing", creationType: "Existing",
+      details: { displayName: "SharePoint", iconUri: "https://static.powerapps.com/resource/ppcr/releases/v1.0.1834/1.0.1834.5089/sharepointonline/icon.png" },
+      configurableBy: "User", hierarchy: "Child", dependsOn: [spApiId]
+    };
+  }
+
+  resourcesObj[flowId] = {
+    type: "Microsoft.Flow/flows", suggestedCreationType: "New", creationType: "New",
+    details: { displayName: title },
+    configurableBy: "User", hierarchy: "Root", dependsOn: dependsOn
+  };
+
+  var rootManifest = {
+    schema: "1.0",
+    details: { displayName: title, description: "", createdTime: now, packageTelemetryId: telemetryId, creator: "N/A", sourceEnvironment: "" },
+    resources: resourcesObj
+  };
+
+  var flowsManifest = { packageSchemaVersion: "1.0", flowAssets: { assetPaths: [flowId] } };
+
+  // Connection parameter values (embedded in the definition)
+  var connParams = {
+    office365: { connectionId: "/providers/Microsoft.PowerApps/apis/shared_office365", connectionName: "shared_office365", id: "/providers/Microsoft.PowerApps/apis/shared_office365" }
+  };
+  if (c.spSite) connParams.sharepointonline = { connectionId: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline", connectionName: "shared_sharepointonline", id: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline" };
+
+  var definitionJson = {
+    name: flowId,
+    id: "/providers/Microsoft.Flow/flows/" + flowId,
+    type: "Microsoft.Flow/flows",
+    properties: {
+      apiId: "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      displayName: title,
+      definition: {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        contentVersion: "1.0.0.0",
+        parameters: {
+          "$authentication": { defaultValue: {}, type: "SecureObject" },
+          "$connections": { defaultValue: {}, type: "Object" }
+        },
+        triggers: {
+          Recurrence: {
+            type: "Recurrence",
+            recurrence: { frequency: "Week", interval: 1, timeZone: "Eastern Standard Time", schedule: { weekDays: [c.day], hours: [String(hour)], minutes: [0] } },
+            evaluatedRecurrence: { frequency: "Week", interval: 1, timeZone: "Eastern Standard Time", schedule: { weekDays: [c.day], hours: [String(hour)], minutes: [0] } }
+          }
+        },
+        actions: actions
+      },
+      parameters: { "$connections": { value: connParams } }
+    }
+  };
+
+  if (typeof JSZip === 'undefined') {
+    alert('JSZip library not loaded — check your internet connection and reload the page.');
+    return;
+  }
+
+  var zip = new JSZip();
+  zip.file("manifest.json", JSON.stringify(rootManifest, null, 2));
+  zip.file("Microsoft.Flow/flows/manifest.json", JSON.stringify(flowsManifest, null, 2));
+  zip.file("Microsoft.Flow/flows/" + flowId + "/definition.json", JSON.stringify(definitionJson, null, 2));
+  zip.file("Microsoft.Flow/flows/" + flowId + "/apisMap.json", JSON.stringify(apisMap, null, 2));
+  zip.file("Microsoft.Flow/flows/" + flowId + "/connectionsMap.json", JSON.stringify(connMap, null, 2));
+
+  zip.generateAsync({ type: "blob" }).then(function(content) {
+    var safeName = title.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').substring(0, 40);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(content);
+    a.download = safeName + '_PA_Package.zip';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  });
+}
+
+function generateUuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
 }
 
 function goStep(n) {
