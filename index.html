@@ -69,6 +69,11 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
 .error{background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 14px;color:#991b1b;font-size:13px;margin-top:8px}
 .hidden{display:none!important}
 .loading{color:#6366f1;font-size:13px;font-weight:600;margin-top:8px}
+.payload-box{background:#0f172a;border-radius:8px;padding:16px;margin-top:14px;position:relative}
+.payload-box pre{color:#e2e8f0;font-size:11px;font-family:'Fira Mono',monospace,monospace;overflow-x:auto;white-space:pre;line-height:1.6;max-height:320px;overflow-y:auto}
+.copy-btn{position:absolute;top:10px;right:10px;background:#6366f1;color:#fff;border:none;border-radius:5px;padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer;transition:.15s}
+.copy-btn:hover{background:#4f46e5}
+.copy-btn.copied{background:#059669}
 </style>
 </head>
 <body>
@@ -170,7 +175,7 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
       <div class="fg"><label>Send report to *</label><input type="email" id="cfgEmail" placeholder="you@company.com"></div>
       <div class="fg"><label>Report title</label><input type="text" id="cfgTitle" placeholder="Weekly ACE Services Report"></div>
     </div>
-    <div class="sec">Schedule</div>
+    <div class="sec">Schedule <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; only needed if downloading your own PA package</span></div>
     <div class="grid2">
       <div class="fg"><label>Day of week</label>
         <select id="cfgDay"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select>
@@ -182,6 +187,8 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
     <div class="fg"><label>Folder path</label><input type="text" id="cfgSpPath" placeholder="/Documents/Weekly Reports"></div>
     <div class="sec">Dynatrace Bizevents <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; optional, for tracking</span></div>
     <div class="fg"><label>Dynatrace environment URL</label><input type="text" id="cfgDtUrl" placeholder="https://abc12345.live.dynatrace.com"></div>
+    <div class="sec">Shared Flow Webhook <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; paste this into your Dynatrace Workflow or test directly</span></div>
+    <div class="fg"><label>Webhook URL <span style="font-weight:400;color:#94a3b8">(CPL Report API &mdash; HTTP trigger URL from Power Automate)</span></label><input type="text" id="cfgWebhook" placeholder="https://prod-xx.westus.logic.azure.com/workflows/..."></div>
   </div>
   <div class="btn-row">
     <button class="btn btn-secondary" onclick="goStep(3)">&larr; Back</button>
@@ -194,6 +201,46 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
   <div class="card">
     <h2>Your flow is ready</h2>
     <div id="summaryRows"></div>
+  </div>
+  <!-- JSON Payload card — always shown -->
+  <div class="card">
+    <h2>&#128203; Your JSON Payload</h2>
+    <p class="sub">Copy this into your <strong>Dynatrace Workflow</strong> HTTP action body, or use it to call the CPL Report API directly. The payload contains your list ID, field mappings, and status labels.</p>
+    <div class="payload-box">
+      <button class="copy-btn" id="copyPayloadBtn" onclick="copyPayload()">Copy</button>
+      <pre id="payloadPre"></pre>
+    </div>
+  </div>
+  <!-- DT Workflow download card — shown when webhook URL is set -->
+  <div class="card" id="dtWorkflowCard" class="hidden">
+    <div class="dl-box" style="background:#f0f9ff;border-color:#7dd3fc">
+      <div class="icon">&#9881;&#65039;</div>
+      <button class="btn" style="background:#0369a1;color:#fff;font-size:15px;padding:14px 32px;border-radius:6px;cursor:pointer" onclick="downloadDTWorkflow()">&#8595; Download DT Workflow (.json)</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Import into Dynatrace &rarr; Automations &rarr; Workflows &rarr; <strong>&#8942; &rarr; Import</strong></p>
+    </div>
+    <div class="steps-guide" style="margin-top:14px">
+      <strong>What the workflow does (3 parallel/chained steps):</strong>
+      <ol>
+        <li><strong>trigger_pa_report</strong> &mdash; POSTs your payload to the CPL Report API &rarr; generates the email &amp; uploads HTML to SharePoint</li>
+        <li><strong>fetch_slack_items</strong> &mdash; calls Slack API directly (server-side, no CORS) to get current list items for bizevent data</li>
+        <li><strong>send_bizevents</strong> &mdash; JS task that reads the items, computes open/in-progress/on-hold/closed counts, and ingests one <code>cpl.report.summary</code> bizevent + one <code>cpl.item.snapshot</code> per item into Dynatrace</li>
+      </ol>
+      <strong>After importing:</strong>
+      <ol>
+        <li>Open the workflow &rarr; check the schedule (day &amp; time)</li>
+        <li>Toggle it <strong>Active</strong></li>
+        <li>Run it manually once to verify the email arrives and bizevents appear in your dashboard</li>
+        <li>&#9888;&#65039; The Slack token is embedded in the JSON &mdash; move it to a DT credential vault before sharing the workflow</li>
+      </ol>
+    </div>
+  </div>
+  <div class="card" id="sendNowCard" class="hidden">
+    <div class="dl-box" style="background:#f0fdf4;border-color:#86efac">
+      <div class="icon">&#9889;</div>
+      <button class="btn btn-green" style="font-size:15px;padding:14px 32px" onclick="sendReportNow()">&#9889; Send Report Now</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Calls the shared flow directly &mdash; your report will arrive by email within minutes. No import needed.</p>
+      <div id="sendStatus" style="margin-top:12px;font-size:13px;font-weight:600"></div>
+    </div>
   </div>
   <div class="card">
     <div class="dl-box">
@@ -630,8 +677,91 @@ function getCfg() {
     time: document.getElementById('cfgTime').value || '09:00',
     spSite: document.getElementById('cfgSpSite').value.trim(),
     spPath: document.getElementById('cfgSpPath').value.trim() || '/Weekly Reports',
-    dtUrl: document.getElementById('cfgDtUrl').value.trim()
+    dtUrl: document.getElementById('cfgDtUrl').value.trim(),
+    webhook: document.getElementById('cfgWebhook').value.trim()
   };
+}
+
+function buildPayload() {
+  var c = getCfg();
+  var fields = {};
+  detectedFields.forEach(function(f) {
+    var role = fieldRoles[f.id];
+    if (role && role !== '-- skip --') fields[role] = f.id;
+  });
+  var closedOptId = null;
+  Object.keys(optionMaps).forEach(function(k) { if (optionMaps[k]==='Closed') closedOptId=k; });
+  return {
+    list_id: selectedListId,
+    slack_token: slackToken,
+    to_email: c.email,
+    report_title: c.title,
+    fields: fields,
+    status_map: optionMaps,
+    user_map: userMaps,
+    closed_status_id: closedOptId || '',
+    sp_site: c.spSite || '',
+    sp_path: c.spPath || ''
+  };
+}
+
+function renderPayload() {
+  var payload = buildPayload();
+  // Redact the token in display — keep first/last 6 chars
+  var display = JSON.parse(JSON.stringify(payload));
+  if (display.slack_token && display.slack_token.length > 12) {
+    display.slack_token = display.slack_token.slice(0, 10) + '…' + display.slack_token.slice(-4);
+  }
+  document.getElementById('payloadPre').textContent = JSON.stringify(display, null, 2);
+}
+
+function copyPayload() {
+  var payload = buildPayload();
+  var text = JSON.stringify(payload, null, 2);
+  var btn = document.getElementById('copyPayloadBtn');
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(function() {
+      btn.textContent = '✓ Copied!'; btn.className = 'copy-btn copied';
+      setTimeout(function() { btn.textContent = 'Copy'; btn.className = 'copy-btn'; }, 2000);
+    });
+  } else {
+    var ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    btn.textContent = '✓ Copied!'; btn.className = 'copy-btn copied';
+    setTimeout(function() { btn.textContent = 'Copy'; btn.className = 'copy-btn'; }, 2000);
+  }
+}
+
+function sendReportNow() {
+  var c = getCfg();
+  if (!c.webhook) { alert('Enter a Webhook URL in the Configure step.'); return; }
+  if (!c.email)   { alert('Enter a recipient email address.'); return; }
+  var payload = buildPayload();
+  var btn = event.target;
+  var statusEl = document.getElementById('sendStatus');
+  btn.disabled = true;
+  statusEl.style.color = '#6366f1';
+  statusEl.textContent = 'Sending…';
+
+  fetch(c.webhook, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function(r) {
+    btn.disabled = false;
+    if (r.ok || r.status === 202) {
+      statusEl.style.color = '#059669';
+      statusEl.textContent = '✓ Request accepted — your report will arrive by email shortly.';
+    } else {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = '✗ Error ' + r.status + '. Check the Webhook URL and try again.';
+    }
+  }).catch(function(err) {
+    btn.disabled = false;
+    statusEl.style.color = '#dc2626';
+    statusEl.textContent = '✗ Could not reach the webhook: ' + err.message;
+  });
 }
 
 function xp(fieldId, type) {
@@ -772,11 +902,12 @@ function downloadFlow() {
     "STEP_9_Send_Email": {
       type: "OpenApiConnection", runAfter: { "STEP_8_Build_HTML_Rows": ["Succeeded"] },
       inputs: {
-        host: { apiId: "/providers/Microsoft.PowerApps/apis/shared_office365",
-          connectionName: "shared_office365", operationId: "SendEmail_V2" },
         parameters: { "emailMessage/To": c.email,
           "emailMessage/Subject": c.title + " — @{formatDateTime(utcNow(),'MMMM dd, yyyy')}",
-          "emailMessage/Body": emailBody, "emailMessage/Importance": "Normal", "emailMessage/IsHtml": true }
+          "emailMessage/Body": emailBody, "emailMessage/Importance": "Normal" },
+        host: { apiId: "/providers/Microsoft.PowerApps/apis/shared_office365",
+          connectionName: "shared_office365", operationId: "SendEmailV2" },
+        authentication: "@parameters('$authentication')"
       }
     }
   };
@@ -785,13 +916,15 @@ function downloadFlow() {
     actions["STEP_10_Save_to_SharePoint"] = {
       type: "OpenApiConnection", runAfter: { "STEP_9_Send_Email": ["Succeeded"] },
       inputs: {
-        host: { apiId: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
-          connectionName: "shared_sharepointonline", operationId: "CreateFile" },
         parameters: { dataset: c.spSite,
           folderPath: c.spPath + "/@{formatDateTime(utcNow(),'yyyy')}",
           name: "Report-@{formatDateTime(utcNow(),'yyyy-MM-dd')}.html",
-          body: "@{body('STEP_9_Send_Email')}" }
-      }
+          body: "@{body('STEP_9_Send_Email')}" },
+        host: { apiId: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          connectionName: "shared_sharepointonline", operationId: "CreateFile" },
+        authentication: "@parameters('$authentication')"
+      },
+      runtimeConfiguration: { contentTransfer: { transferMode: "Chunked" } }
     };
   }
 
@@ -867,19 +1000,25 @@ function downloadFlow() {
 
   var flowsManifest = { packageSchemaVersion: "1.0", flowAssets: { assetPaths: [flowId] } };
 
-  // Connection references (new designer / StatefulV2 format)
+  // connectionReferences — Embedded source, connectionName = UUID from connectionsMap
   var connRefs = {
     shared_office365: {
-      runtimeSource: "embedded",
-      connection: { connectionReferenceLogicalName: "shared_office365" },
-      api: { name: "shared_office365" }
+      connectionName: o365ConnId,
+      source: "Embedded",
+      id: "/providers/Microsoft.PowerApps/apis/shared_office365",
+      tier: "NotSpecified",
+      apiName: "office365",
+      isProcessSimpleApiReferenceConversionAlreadyDone: false
     }
   };
   if (c.spSite) {
     connRefs.shared_sharepointonline = {
-      runtimeSource: "embedded",
-      connection: { connectionReferenceLogicalName: "shared_sharepointonline" },
-      api: { name: "shared_sharepointonline" }
+      connectionName: spConnId,
+      source: "Embedded",
+      id: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+      tier: "NotSpecified",
+      apiName: "sharepointonline",
+      isProcessSimpleApiReferenceConversionAlreadyDone: false
     };
   }
 
@@ -887,7 +1026,6 @@ function downloadFlow() {
     name: flowId,
     id: "/providers/Microsoft.Flow/flows/" + flowId,
     type: "Microsoft.Flow/flows",
-    kind: "StatefulV2",
     properties: {
       apiId: "/providers/Microsoft.PowerApps/apis/shared_logicflows",
       displayName: title,
@@ -895,7 +1033,10 @@ function downloadFlow() {
       definition: {
         "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
         contentVersion: "1.0.0.0",
-        parameters: { "$authentication": { defaultValue: {}, type: "SecureObject" } },
+        parameters: {
+          "$authentication": { defaultValue: {}, type: "SecureObject" },
+          "$connections": { defaultValue: {}, type: "Object" }
+        },
         triggers: {
           Recurrence: {
             type: "Recurrence",
@@ -930,6 +1071,185 @@ function downloadFlow() {
   });
 }
 
+function generateBizEventScript(opts) {
+  // Inline all config so the script is self-contained when imported into DT
+  var lines = [
+    "import { execution } from '@dynatrace-sdk/automation-utils';",
+    "import { businessEventsClient } from '@dynatrace-sdk/client-bizevents-ingest';",
+    "",
+    "export default async function({ execution_id }) {",
+    "  // ── Auto-generated config ─────────────────────────────────────────",
+    "  const LIST_ID      = " + JSON.stringify(opts.listId) + ";",
+    "  const REPORT_TITLE = " + JSON.stringify(opts.reportTitle) + ";",
+    "  const STATUS_FIELD = " + JSON.stringify(opts.statusFieldId) + ";",
+    "  const STATUS_MAP   = " + JSON.stringify(opts.statusMap) + ";",
+    "",
+    "  // ── Get items fetched by fetch_slack_items step ───────────────────",
+    "  const exCtx = await execution(execution_id);",
+    "  let listData;",
+    "  try { listData = await exCtx.result('fetch_slack_items'); } catch(e) { listData = {}; }",
+    "  const items = (listData && listData.items) ? listData.items : [];",
+    "",
+    "  // ── Compute status counts ─────────────────────────────────────────",
+    "  const today = new Date().toISOString().slice(0, 10);",
+    "  const counts = {};",
+    "  const perItemEvents = items.map(item => {",
+    "    const fields = item.fields || [];",
+    "    const sf = fields.find(f => f.key === STATUS_FIELD);",
+    "    const rawStatus = (sf && sf.value) ? sf.value : '';",
+    "    const label = STATUS_MAP[rawStatus] || rawStatus || 'Unknown';",
+    "    counts[label] = (counts[label] || 0) + 1;",
+    "    return {",
+    "      'event.type': 'cpl.item.snapshot',",
+    "      'event.provider': 'slack-list-reporter',",
+    "      'list.id': LIST_ID,",
+    "      'report.title': REPORT_TITLE,",
+    "      'report.date': today,",
+    "      'item.id': item.id || '',",
+    "      'item.status': label,",
+    "      'item.status_id': rawStatus,",
+    "      'timestamp': new Date().toISOString()",
+    "    };",
+    "  });",
+    "",
+    "  // ── Build summary bizevent ────────────────────────────────────────",
+    "  const countFields = {};",
+    "  Object.entries(counts).forEach(([k, v]) => {",
+    "    countFields['items.' + k.toLowerCase().replace(/[^a-z0-9]/g, '_')] = v;",
+    "  });",
+    "  const summary = Object.assign({",
+    "    'event.type': 'cpl.report.summary',",
+    "    'event.provider': 'slack-list-reporter',",
+    "    'list.id': LIST_ID,",
+    "    'report.title': REPORT_TITLE,",
+    "    'report.date': today,",
+    "    'items.total': items.length,",
+    "    'timestamp': new Date().toISOString()",
+    "  }, countFields);",
+    "",
+    "  // ── Ingest via DT SDK (uses workflow's own credentials — no token needed) ──",
+    "  const events = [summary, ...perItemEvents];",
+    "  await businessEventsClient.ingest({ body: events });",
+    "",
+    "  console.log('BizEvents sent:', events.length, '| Counts:', JSON.stringify(counts));",
+    "  return { events_sent: events.length, counts };",
+    "}"
+  ];
+  return lines.join('\n');
+}
+
+function downloadDTWorkflow() {
+  var c = getCfg();
+  if (!c.webhook) { alert('Enter a Webhook URL in the Configure step first.'); return; }
+
+  var payload = buildPayload();
+
+  // Find status field ID
+  var statusFieldId = '';
+  detectedFields.forEach(function(f) { if (fieldRoles[f.id] === 'status') statusFieldId = f.id; });
+
+  // Cron expression — DT honours the timezone field so use configured local time
+  var dayMap = {Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5};
+  var dayNum = dayMap[c.day] || 4;
+  var timeParts = c.time.split(':');
+  var hour = parseInt(timeParts[0] || '9', 10);
+  var min  = parseInt(timeParts[1] || '0', 10);
+  var cronExpr = min + ' ' + hour + ' * * ' + dayNum;
+
+  var today = new Date().toISOString().slice(0, 10);
+
+  var workflow = {
+    title: c.title + ' — Weekly Workflow',
+    description: 'Auto-generated by the Slack List → PA Configurator. Triggers the CPL Report API (email + SharePoint) and ingests bizevents (cpl.report.summary + cpl.item.snapshot) to Dynatrace for project tracking.',
+    tasks: {
+      trigger_pa_report: {
+        name: 'trigger_pa_report',
+        action: 'dynatrace.automations:http-function',
+        description: 'POST to CPL Report API — generates weekly email and uploads HTML to SharePoint',
+        active: true,
+        input: {
+          method: 'POST',
+          url: c.webhook,
+          headers: {'Content-Type': 'application/json'},
+          payload: JSON.stringify(payload)
+        },
+        position: {x: -1, y: 1},
+        predecessors: [],
+        conditions: {states: {}, custom: ''}
+      },
+      fetch_slack_items: {
+        name: 'fetch_slack_items',
+        action: 'dynatrace.automations:http-function',
+        description: 'Fetch current list items directly from Slack API (server-side — no CORS)',
+        active: true,
+        input: {
+          method: 'POST',
+          url: 'https://slack.com/api/slackLists.items.list',
+          headers: {
+            'Authorization': 'Bearer ' + slackToken,
+            'Content-Type': 'application/json'
+          },
+          payload: JSON.stringify({list_id: selectedListId})
+        },
+        position: {x: 1, y: 1},
+        predecessors: [],
+        conditions: {states: {}, custom: ''}
+      },
+      send_bizevents: {
+        name: 'send_bizevents',
+        action: 'dynatrace.automations:run-javascript',
+        description: 'Compute open/in-progress/closed counts and ingest cpl.report.summary + cpl.item.snapshot bizevents',
+        active: true,
+        input: {
+          script: generateBizEventScript({
+            listId: selectedListId,
+            reportTitle: c.title,
+            statusFieldId: statusFieldId,
+            statusMap: optionMaps
+          })
+        },
+        position: {x: 0, y: 2},
+        predecessors: ['trigger_pa_report', 'fetch_slack_items'],
+        conditions: {
+          states: {trigger_pa_report: 'ANY', fetch_slack_items: 'SUCCESS'},
+          custom: ''
+        }
+      }
+    },
+    trigger: {
+      schedule: {
+        rule: null,
+        triggerType: 'FIXED',
+        isActive: false,
+        isFaulty: false,
+        nextExecution: null,
+        filterParameters: {
+          earliestStart: today,
+          earliestStartTime: c.time + ':00',
+          fixedOffset: '0',
+          intervalMinutes: null,
+          cronExpression: cronExpr,
+          timezone: 'US/Eastern',
+          workdays: 'ALL'
+        },
+        unknownPeriodicity: false
+      }
+    },
+    schemaVersion: 3,
+    type: 'STANDARD',
+    isPrivate: false
+  };
+
+  var text = JSON.stringify(workflow, null, 2);
+  var blob = new Blob([text], {type: 'application/json'});
+  var safeName = c.title.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 40);
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = safeName + '_DT_Workflow.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
 function generateUuid() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
     var r = Math.random() * 16 | 0;
@@ -947,6 +1267,11 @@ function goStep(n) {
     if (!document.getElementById('cfgEmail').value.trim()) { alert('Enter a recipient email address.'); return; }
     document.getElementById('summaryRows').innerHTML = '';
     renderSummary();
+    renderPayload();
+    var hasWebhook = !!document.getElementById('cfgWebhook').value.trim();
+    document.getElementById('sendNowCard').className = hasWebhook ? 'card' : 'card hidden';
+    document.getElementById('dtWorkflowCard').className = hasWebhook ? 'card' : 'card hidden';
+    document.getElementById('sendStatus').textContent = '';
   }
   [1,2,3,4,5].forEach(function(i) {
     document.getElementById('step'+i).className = i===n ? '' : 'hidden';
