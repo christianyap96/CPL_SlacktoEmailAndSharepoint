@@ -770,23 +770,27 @@ function downloadFlow() {
       actions: { Append_Row: { type: "AppendToStringVariable", inputs: { name: "ActiveRowsHTML", value: rowTpl } } }
     },
     "STEP_9_Send_Email": {
-      type: "ApiConnection", runAfter: { "STEP_8_Build_HTML_Rows": ["Succeeded"] },
+      type: "OpenApiConnection", runAfter: { "STEP_8_Build_HTML_Rows": ["Succeeded"] },
       inputs: {
-        host: { connection: { name: "@parameters('$connections')['office365']['connectionId']" } },
-        method: "post", path: "/v2/Mail",
-        body: { To: c.email, Subject: c.title + " — @{formatDateTime(utcNow(),'MMMM dd, yyyy')}",
-          Body: emailBody, Importance: "Normal", IsHtml: true }
+        host: { apiId: "/providers/Microsoft.PowerApps/apis/shared_office365",
+          connectionName: "shared_office365", operationId: "SendEmail_V2" },
+        parameters: { "emailMessage/To": c.email,
+          "emailMessage/Subject": c.title + " — @{formatDateTime(utcNow(),'MMMM dd, yyyy')}",
+          "emailMessage/Body": emailBody, "emailMessage/Importance": "Normal", "emailMessage/IsHtml": true }
       }
     }
   };
 
   if (c.spSite) {
     actions["STEP_10_Save_to_SharePoint"] = {
-      type: "ApiConnection", runAfter: { "STEP_9_Send_Email": ["Succeeded"] },
+      type: "OpenApiConnection", runAfter: { "STEP_9_Send_Email": ["Succeeded"] },
       inputs: {
-        host: { connection: { name: "@parameters('$connections')['sharepointonline']['connectionId']" } },
-        method: "post", path: "/datasets/@{encodeURIComponent(encodeURIComponent('" + c.spSite + "'))}/files",
-        body: { folderPath: c.spPath + "/@{formatDateTime(utcNow(),'yyyy')}", name: "Report-@{formatDateTime(utcNow(),'yyyy-MM-dd')}.html", body: "@{body('STEP_9_Send_Email')}" }
+        host: { apiId: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          connectionName: "shared_sharepointonline", operationId: "CreateFile" },
+        parameters: { dataset: c.spSite,
+          folderPath: c.spPath + "/@{formatDateTime(utcNow(),'yyyy')}",
+          name: "Report-@{formatDateTime(utcNow(),'yyyy-MM-dd')}.html",
+          body: "@{body('STEP_9_Send_Email')}" }
       }
     };
   }
@@ -863,26 +867,35 @@ function downloadFlow() {
 
   var flowsManifest = { packageSchemaVersion: "1.0", flowAssets: { assetPaths: [flowId] } };
 
-  // Connection parameter values (embedded in the definition)
-  var connParams = {
-    office365: { connectionId: "/providers/Microsoft.PowerApps/apis/shared_office365", connectionName: "shared_office365", id: "/providers/Microsoft.PowerApps/apis/shared_office365" }
+  // Connection references (new designer / StatefulV2 format)
+  var connRefs = {
+    shared_office365: {
+      runtimeSource: "embedded",
+      connection: { connectionReferenceLogicalName: "shared_office365" },
+      api: { name: "shared_office365" }
+    }
   };
-  if (c.spSite) connParams.sharepointonline = { connectionId: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline", connectionName: "shared_sharepointonline", id: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline" };
+  if (c.spSite) {
+    connRefs.shared_sharepointonline = {
+      runtimeSource: "embedded",
+      connection: { connectionReferenceLogicalName: "shared_sharepointonline" },
+      api: { name: "shared_sharepointonline" }
+    };
+  }
 
   var definitionJson = {
     name: flowId,
     id: "/providers/Microsoft.Flow/flows/" + flowId,
     type: "Microsoft.Flow/flows",
+    kind: "StatefulV2",
     properties: {
       apiId: "/providers/Microsoft.PowerApps/apis/shared_logicflows",
       displayName: title,
+      connectionReferences: connRefs,
       definition: {
         "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
         contentVersion: "1.0.0.0",
-        parameters: {
-          "$authentication": { defaultValue: {}, type: "SecureObject" },
-          "$connections": { defaultValue: {}, type: "Object" }
-        },
+        parameters: {},
         triggers: {
           Recurrence: {
             type: "Recurrence",
@@ -891,8 +904,7 @@ function downloadFlow() {
           }
         },
         actions: actions
-      },
-      parameters: { "$connections": { value: connParams } }
+      }
     }
   };
 
