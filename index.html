@@ -409,14 +409,21 @@ function parseItems(items) {
       }
     });
     // Second pass: attach item title as a sample to each option used by this item
-    // Get the item's title: use item.name, or the first short text field we found
-    var itemTitle = item.name || item.title || '';
+    // The 'name' key is the standard Slack list title field — try it first.
+    // item.name from the API is often just a row number ("1","2"…), so skip it.
+    var itemTitle = itemTextFields['name'] || item.title || '';
     if (!itemTitle) {
-      // Fall back to any text field value (pick shortest non-empty one as likely title)
+      // Pick the longest text value that isn't just digits/dates/user IDs
+      var bestLen = 4;
       Object.values(itemTextFields).forEach(function(v) {
-        if (!itemTitle || (v.length < itemTitle.length && v.length > 2)) itemTitle = v;
+        if (v.length > bestLen && !/^[\d\-\/\. ]+$/.test(v) && !/^U[A-Z0-9]{6,}/.test(v)) {
+          bestLen = v.length;
+          itemTitle = v;
+        }
       });
     }
+    // Truncate very long titles for display
+    if (itemTitle.length > 50) itemTitle = itemTitle.substring(0, 47) + '…';
     if (itemTitle) {
       (item.fields || []).forEach(function(f) {
         var key = f.key || f.id; if (!key) return;
