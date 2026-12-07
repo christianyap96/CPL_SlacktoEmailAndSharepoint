@@ -484,7 +484,7 @@ function startAuth() {
 
 function fetchAllLists() {
   setFetchUI(true);
-  slackCall('slackLists.list', {}).then(function(data) {
+  slackCall('lists.list', {}).then(function(data) {
     if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
     var lists = data.lists || [];
     if (!lists.length) { showFetchErr('No lists found for your account.'); return; }
@@ -533,7 +533,7 @@ function loadListItems(listId) {
   setFetchUI(true);
   // Reset all mapping state for the new list
   optionMaps = {}; userMaps = {}; detectedUserIds = {};
-  slackCall('slackLists.items.list', { list_id: listId }).then(function(data) {
+  slackCall('lists.items.list', { list_id: listId }).then(function(data) {
     if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
     parseItems(data.items || []);
     if (!document.getElementById('cfgTitle').value) {
@@ -1019,7 +1019,7 @@ function downloadFlow() {
     },
     "STEP_2_HTTP_Fetch_List": {
       type: "Http", runAfter: { "STEP_1_Token_Rotation_Placeholder": ["Succeeded"] },
-      inputs: { method: "POST", uri: "https://slack.com/api/slackLists.items.list",
+      inputs: { method: "POST", uri: "https://slack.com/api/lists.items.list",
         headers: { "Authorization": "Bearer YOUR_XOXP_TOKEN_HERE", "Content-Type": "application/json; charset=utf-8" },
         body: { list_id: selectedListId } }
     },
@@ -1462,7 +1462,7 @@ function downloadDTWorkflow() {
         active: true,
         input: {
           method: 'POST',
-          url: 'https://slack.com/api/slackLists.items.list',
+          url: 'https://slack.com/api/lists.items.list',
           headers: { 'Authorization': 'Bearer ' + slackToken, 'Content-Type': 'application/json' },
           payload: JSON.stringify({ list_id: selectedListId })
         },
