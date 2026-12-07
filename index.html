@@ -112,6 +112,62 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
 
 <!-- STEP 2 -->
 <div id="step2" class="hidden">
+  <!-- List requirements guide -->
+  <div class="card" style="border-left:4px solid #6366f1">
+    <h2>&#128204; Does your list have the right columns?</h2>
+    <p class="sub">The workflow and dashboard are built around specific column types. The two <strong>required</strong> columns are the item title (always present in every Slack List) and a Status dropdown. Everything else is optional but adds tiles to the dashboard.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:4px">
+      <div>
+        <div class="sec" style="margin-bottom:8px">Required</div>
+        <table style="font-size:12px">
+          <thead><tr><th>Column</th><th>Slack type</th><th>What it drives</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Item title / action item</strong></td><td><span class="badge b-blue">Text (item name)</span></td><td>All tiles — the item is skipped if this is blank</td></tr>
+            <tr><td><strong>Status</strong></td><td><span class="badge b-blue">Select / Dropdown</span></td><td>KPI counts, all filters, Closed vs. Active split</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="sec" style="margin-bottom:8px">Recommended (adds dashboard tiles)</div>
+        <table style="font-size:12px">
+          <thead><tr><th>Column</th><th>Slack type</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Priority</strong></td><td><span class="badge b-purple">Rating (1–3 stars)</span></td></tr>
+            <tr><td><strong>Owner</strong></td><td><span class="badge b-purple">Person</span></td></tr>
+            <tr><td><strong>Next Steps</strong></td><td><span class="badge b-purple">Text</span></td></tr>
+            <tr><td><strong>Due Date</strong></td><td><span class="badge b-purple">Date</span></td></tr>
+            <tr><td><strong>Requestor</strong></td><td><span class="badge b-purple">Person</span></td></tr>
+            <tr><td><strong>Notes</strong></td><td><span class="badge b-purple">Text</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#6366f1;user-select:none">&#43; Creating a list from scratch? Click here for setup instructions</summary>
+      <div class="steps-guide" style="margin-top:10px">
+        <strong>How to create a compatible Slack List:</strong>
+        <ol>
+          <li>Open any Slack channel &rarr; click the <strong>+</strong> in the message bar &rarr; <strong>List</strong> (or use the Lists shortcut in the left sidebar)</li>
+          <li>Choose <strong>Blank list</strong>. The item title column is always there — rename it to <em>Action Item</em> or <em>Engagement</em></li>
+          <li><strong>Add a Status column:</strong> click <strong>+ Add column</strong> &rarr; <strong>Select</strong> &rarr; name it <em>Status</em>. Add at least these options:
+            <ul style="margin-top:4px;padding-left:16px">
+              <li><code>Open</code></li>
+              <li><code>In Progress</code></li>
+              <li><code>On-Hold</code></li>
+              <li><code>Closed</code></li>
+            </ul>
+            <span style="font-size:11px;color:#64748b">The configurator auto-detects these labels — if you name them differently you can remap them in step 3.</span>
+          </li>
+          <li><strong>Add a Priority column:</strong> click <strong>+ Add column</strong> &rarr; <strong>Rating</strong> &rarr; name it <em>Priority</em> (1 = Low, 2 = Medium, 3 = High)</li>
+          <li><strong>Add a Next Steps column:</strong> <strong>+ Add column</strong> &rarr; <strong>Text</strong> &rarr; name it <em>Next Steps</em></li>
+          <li><strong>Add an Owner column:</strong> <strong>+ Add column</strong> &rarr; <strong>Person</strong> &rarr; name it <em>Owner</em> or <em>DT Owner</em></li>
+          <li><strong>Optional:</strong> add a <strong>Date</strong> column called <em>Due Date</em> or <em>Milestone Date</em>, a second <strong>Person</strong> column called <em>Requestor</em>, and a <strong>Text</strong> column called <em>Notes</em></li>
+          <li>Add a few rows, then come back here and click <strong>Fetch this list</strong> or <strong>Show all my lists</strong> to pick it</li>
+        </ol>
+        <strong>&#9888;&#65039; Tip:</strong> once the workflow runs, avoid renaming or deleting columns — the workflow embeds the internal column IDs, so the structure should stay stable. Adding new columns is always fine.
+      </div>
+    </details>
+  </div>
   <div class="card">
     <h2>Pick a Slack List</h2>
     <p class="sub">Connected as <strong id="connectedUser" style="color:#6366f1"></strong>. Enter a list ID directly or fetch all your lists.</p>
@@ -157,6 +213,10 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
       <thead><tr><th>User ID</th><th>Appears in items</th><th>Display name</th></tr></thead>
       <tbody id="userTableBody"></tbody>
     </table>
+  </div>
+  <div id="mappingWarning" class="hidden" style="background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:10px 14px;font-size:12px;color:#78350f;margin-top:4px">
+    <strong>&#9888;&#65039; Missing required fields:</strong> <span id="mappingWarningText"></span>
+    Map them above before continuing, or the report will be missing key data. See the <em>list setup guide</em> in step 2 if your list doesn&rsquo;t have these columns yet.
   </div>
   <div class="btn-row">
     <button class="btn btn-secondary" onclick="goStep(2)">&larr; Back</button>
@@ -219,18 +279,62 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
       <p style="font-size:12px;color:#64748b;margin-top:10px">Import into Dynatrace &rarr; Automations &rarr; Workflows &rarr; <strong>&#8942; &rarr; Import</strong></p>
     </div>
     <div class="steps-guide" style="margin-top:14px">
-      <strong>What the workflow does (3 parallel/chained steps):</strong>
+      <strong>What the workflow does (3 tasks):</strong>
       <ol>
-        <li><strong>trigger_pa_report</strong> &mdash; POSTs your payload to the CPL Report API &rarr; generates the email &amp; uploads HTML to SharePoint</li>
-        <li><strong>fetch_slack_items</strong> &mdash; calls Slack API directly (server-side, no CORS) to get current list items for bizevent data</li>
-        <li><strong>send_bizevents</strong> &mdash; JS task that reads the items, computes open/in-progress/on-hold/closed counts, and ingests one <code>cpl.report.summary</code> bizevent + one <code>cpl.item.snapshot</code> per item into Dynatrace</li>
+        <li><strong>http_request_1</strong> &mdash; fetches current Slack List items directly from the Slack API (server-side, no CORS)</li>
+        <li><strong>bizevent_ingest</strong> &mdash; JS task that runs after http_request_1 and ingests three bizevent types into Dynatrace: <code>cpl.item</code> (one per list item), <code>cpl.snapshot</code> (weekly rollup), <code>cpl.summary</code> (human-readable text summary). No extra token needed &mdash; uses the workflow&rsquo;s built-in DT credentials.</li>
+        <li><strong>trigger_pa_report</strong> &mdash; POSTs your payload to the CPL Report API &rarr; generates the email &amp; uploads HTML to SharePoint (runs in parallel with the bizevent task)</li>
       </ol>
       <strong>After importing:</strong>
       <ol>
         <li>Open the workflow &rarr; check the schedule (day &amp; time)</li>
         <li>Toggle it <strong>Active</strong></li>
-        <li>Run it manually once to verify the email arrives and bizevents appear in your dashboard</li>
+        <li>Run it manually once to verify bizevents appear: <strong>DT &rarr; Notebooks &rarr; New</strong> &rarr; paste <code>fetch bizevents, from: -1h | filter event.type == "cpl.snapshot"</code></li>
         <li>&#9888;&#65039; The Slack token is embedded in the JSON &mdash; move it to a DT credential vault before sharing the workflow</li>
+      </ol>
+    </div>
+  </div>
+  <!-- Dashboard download card — always shown -->
+  <div class="card">
+    <div class="dl-box" style="background:#f5f3ff;border-color:#c4b5fd">
+      <div class="icon">&#128202;</div>
+      <button class="btn" style="background:#7c3aed;color:#fff;font-size:15px;padding:14px 32px;border-radius:6px;cursor:pointer" onclick="downloadDashboard()">&#8595; Download CPL Dashboard (.json)</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Import into Dynatrace &rarr; Dashboards &rarr; <strong>&#8942; &rarr; Import</strong></p>
+    </div>
+    <div class="steps-guide" style="margin-top:14px">
+      <strong>What&rsquo;s in the dashboard (23 tiles):</strong>
+      <ol>
+        <li><strong>KPI row</strong> &mdash; Active, Past due, New this week, Completed this week, Net change, Closed total</li>
+        <li><strong>Charts</strong> &mdash; By status (pie), By priority, Workload by owner, By requestor, Age distribution, Active over time (line), Throughput per week</li>
+        <li><strong>Tables</strong> &mdash; Active engagements (full detail), Longest untouched, Past due detail, On-Hold oldest first, Owner &times; status breakdown, Completed by owner, Completed by requestor, All closed items, Weekly AI summary</li>
+        <li><strong>Filter variables</strong> &mdash; Owner, Requestor, Status, Priority, Min age (days)</li>
+      </ol>
+      <strong>Tiles populate after the first workflow run.</strong> To verify data is flowing: paste this into a DT Notebook: <code>fetch bizevents, from: -1h | filter startsWith(event.type, "cpl.")</code>
+    </div>
+  </div>
+  <!-- Bucketing / data retention card — always shown -->
+  <div class="card">
+    <h2>&#128274; Data retention &amp; bucketing</h2>
+    <p class="sub">By default, bizevents are stored in the <strong>default</strong> bucket with a <strong>35-day</strong> retention period. If you want to keep history longer (e.g. a full year for trending), create a custom bucket before running the workflow for the first time.</p>
+    <div class="steps-guide">
+      <strong>How to create a long-retention bucket (DT Platform):</strong>
+      <ol>
+        <li>Go to <strong>DT &rarr; Data &amp; AI &rarr; Data Management &rarr; Buckets</strong></li>
+        <li>Click <strong>Add bucket</strong> &rarr; give it a name, e.g. <code>cpl_weekly_reports</code></li>
+        <li>Set <strong>Retention</strong> to your target (e.g. 395 days for 13 months). Longer retention consumes more DPS storage.</li>
+        <li>Add a <strong>Routing rule</strong> (matcher): <code>matchesValue(event.provider, "cpl-weekly")</code> &mdash; this routes all three CPL event types (<code>cpl.item</code>, <code>cpl.snapshot</code>, <code>cpl.summary</code>) into the bucket.</li>
+        <li>Save and confirm. Rules apply to new ingestion only &mdash; existing events stay in the default bucket.</li>
+      </ol>
+      <strong>Trend tiles in the dashboard use the full timeframe</strong> (no <code>from: -8d</code> filter). Once you have several weeks of history, set the dashboard timeframe to 90&nbsp;days or more to see rolling trends.
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#f0fdf4;border-color:#86efac">
+      <strong>&#128200; Timeseries you can build from these bizevents:</strong>
+      <ol>
+        <li><strong>Active count over time</strong> &mdash; <code>fetch bizevents | filter event.type == "cpl.snapshot" | sort timestamp asc | fields timestamp, active = toLong(cpl.active)</code> &rarr; use a <strong>lineChart</strong> tile</li>
+        <li><strong>Past-due rate</strong> &mdash; <code>| fieldsAdd pct = round(toLong(cpl.overdue_count) * 100.0 / toLong(cpl.active), 1)</code> appended to the snapshot query</li>
+        <li><strong>Weekly throughput</strong> &mdash; <code>fetch bizevents | filter event.type == "cpl.snapshot" | fields week = cpl.week, new = toLong(cpl.new_count), closed = toLong(cpl.newly_closed_count)</code> &rarr; use a <strong>categoricalBarChart</strong> tile</li>
+        <li><strong>Owner workload trend</strong> &mdash; run a <code>cpl.item</code> query grouped by <code>cpl.owner</code> and <code>cpl.week</code>, then pivot on week</li>
+        <li><strong>Davis anomaly detection</strong> &mdash; paste any <code>cpl.snapshot</code> timeseries into DT Notebooks and run <strong>Analyze &rarr; Anomaly detection</strong> to surface unusual spikes in active items</li>
       </ol>
     </div>
   </div>
@@ -646,6 +750,20 @@ function updateHint() {
   var n = 0;
   Object.values(fieldRoles).forEach(function(r) { if (r !== '-- skip --') n++; });
   document.getElementById('mappingHint').textContent = n + ' of ' + detectedFields.length + ' fields mapped';
+
+  // Soft warning for missing required fields
+  var roles = Object.values(fieldRoles);
+  var missing = [];
+  if (roles.indexOf('title') < 0) missing.push('"Title / action item" (text)');
+  if (roles.indexOf('status') < 0) missing.push('"Status" (select/dropdown)');
+  var warn = document.getElementById('mappingWarning');
+  var warnText = document.getElementById('mappingWarningText');
+  if (missing.length > 0) {
+    warnText.textContent = missing.join(' and ') + ' must be mapped.';
+    warn.className = '';
+  } else {
+    warn.className = 'hidden';
+  }
 }
 
 function renderSummary() {
@@ -693,7 +811,6 @@ function buildPayload() {
   Object.keys(optionMaps).forEach(function(k) { if (optionMaps[k]==='Closed') closedOptId=k; });
   return {
     list_id: selectedListId,
-    slack_token: slackToken,
     to_email: c.email,
     report_title: c.title,
     fields: fields,
@@ -707,12 +824,7 @@ function buildPayload() {
 
 function renderPayload() {
   var payload = buildPayload();
-  // Redact the token in display — keep first/last 6 chars
-  var display = JSON.parse(JSON.stringify(payload));
-  if (display.slack_token && display.slack_token.length > 12) {
-    display.slack_token = display.slack_token.slice(0, 10) + '…' + display.slack_token.slice(-4);
-  }
-  document.getElementById('payloadPre').textContent = JSON.stringify(display, null, 2);
+  document.getElementById('payloadPre').textContent = JSON.stringify(payload, null, 2);
 }
 
 function copyPayload() {
@@ -1071,68 +1183,201 @@ function downloadFlow() {
   });
 }
 
-function generateBizEventScript(opts) {
-  // Inline all config so the script is self-contained when imported into DT
+function generateFullBizEventScript(opts) {
+  // opts: { listId, reportTitle, colsMap, statusMap }
+  // colsMap: { [columnId]: fieldName }  e.g. { "Col0A7...": "action", "Col0B2...": "status", ... }
+  // statusMap: { [optionId]: humanLabel } e.g. { "Opt260...": "Closed", "OptE0...": "In Progress" }
+  var S = JSON.stringify;
   var lines = [
     "import { execution } from '@dynatrace-sdk/automation-utils';",
-    "import { businessEventsClient } from '@dynatrace-sdk/client-bizevents-ingest';",
+    "import { queryExecutionClient } from '@dynatrace-sdk/client-query';",
+    "import { businessEventsClient } from '@dynatrace-sdk/client-classic-environment-v2';",
     "",
-    "export default async function({ execution_id }) {",
-    "  // ── Auto-generated config ─────────────────────────────────────────",
-    "  const LIST_ID      = " + JSON.stringify(opts.listId) + ";",
-    "  const REPORT_TITLE = " + JSON.stringify(opts.reportTitle) + ";",
-    "  const STATUS_FIELD = " + JSON.stringify(opts.statusFieldId) + ";",
-    "  const STATUS_MAP   = " + JSON.stringify(opts.statusMap) + ";",
+    "// Auto-generated by the Slack List → PA Configurator",
+    "const COLS = " + S(opts.colsMap, null, 2) + ";",
+    "const STATUS = " + S(opts.statusMap, null, 2) + ";",
+    "const PRIORITY_LABEL = { 1: 'Low', 2: 'Medium', 3: 'High' };",
     "",
-    "  // ── Get items fetched by fetch_slack_items step ───────────────────",
-    "  const exCtx = await execution(execution_id);",
-    "  let listData;",
-    "  try { listData = await exCtx.result('fetch_slack_items'); } catch(e) { listData = {}; }",
-    "  const items = (listData && listData.items) ? listData.items : [];",
+    "const clip = (s, n) => (typeof s === 'string' && s.length > n ? s.slice(0, n) + '\\u2026' : s);",
     "",
-    "  // ── Compute status counts ─────────────────────────────────────────",
-    "  const today = new Date().toISOString().slice(0, 10);",
-    "  const counts = {};",
-    "  const perItemEvents = items.map(item => {",
-    "    const fields = item.fields || [];",
-    "    const sf = fields.find(f => f.key === STATUS_FIELD);",
-    "    const rawStatus = (sf && sf.value) ? sf.value : '';",
-    "    const label = STATUS_MAP[rawStatus] || rawStatus || 'Unknown';",
-    "    counts[label] = (counts[label] || 0) + 1;",
-    "    return {",
-    "      'event.type': 'cpl.item.snapshot',",
-    "      'event.provider': 'slack-list-reporter',",
-    "      'list.id': LIST_ID,",
-    "      'report.title': REPORT_TITLE,",
-    "      'report.date': today,",
-    "      'item.id': item.id || '',",
-    "      'item.status': label,",
-    "      'item.status_id': rawStatus,",
-    "      'timestamp': new Date().toISOString()",
-    "    };",
+    "function isoWeek(d) {",
+    "  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));",
+    "  const day = t.getUTCDay() || 7;",
+    "  t.setUTCDate(t.getUTCDate() + 4 - day);",
+    "  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));",
+    "  const week = Math.ceil(((t - yearStart) / 86400000 + 1) / 7);",
+    "  return t.getUTCFullYear() + '-W' + String(week).padStart(2, '0');",
+    "}",
+    "",
+    "async function dql(query) {",
+    "  let res = await queryExecutionClient.queryExecute({",
+    "    body: { query, requestTimeoutMilliseconds: 30000, fetchTimeoutSeconds: 30 }",
     "  });",
+    "  let guard = 0;",
+    "  while (!res.result && res.requestToken && guard++ < 30) {",
+    "    await new Promise(r => setTimeout(r, 1000));",
+    "    res = await queryExecutionClient.queryPoll({",
+    "      requestToken: res.requestToken,",
+    "      requestTimeoutMilliseconds: 30000",
+    "    });",
+    "  }",
+    "  return res.result?.records ?? [];",
+    "}",
     "",
-    "  // ── Build summary bizevent ────────────────────────────────────────",
-    "  const countFields = {};",
-    "  Object.entries(counts).forEach(([k, v]) => {",
-    "    countFields['items.' + k.toLowerCase().replace(/[^a-z0-9]/g, '_')] = v;",
+    "export default async function () {",
+    "  const ex = await execution();",
+    "  const res = await ex.result('http_request_1');",
+    "  const raw = typeof res?.body === 'string' ? JSON.parse(res.body) : (res?.body ?? res);",
+    "  const items = raw?.items ?? [];",
+    "",
+    "  const now = new Date();",
+    "  const week = isoWeek(now);",
+    "  const todayMs = now.getTime();",
+    "",
+    "  const rows = [];",
+    "  for (const it of items) {",
+    "    const o = { id: it.id, action: '', status: '', priority: 0, owner: '',",
+    "                requestor: '', next_steps: '', notes: '', due: '',",
+    "                updated_ts: Number(it.updated_timestamp ?? 0) };",
+    "",
+    "    for (const f of it.fields ?? []) {",
+    "      const key = COLS[f.column_id];",
+    "      if (!key) continue;",
+    "      if (key === 'status')   o.status = STATUS[f.select?.[0]] ?? '';",
+    "      else if (key === 'priority') o.priority = f.rating?.[0] ?? f.value ?? 0;",
+    "      else if (key === 'due') o.due = f.date?.[0] ?? '';",
+    "      else o[key] = (f.text ?? '').replace(/\\s+/g, ' ').trim();",
+    "    }",
+    "    if (!o.action && it.title) o.action = it.title;",
+    "    if (!o.action) continue;",
+    "",
+    "    o.is_closed = o.status === 'Closed';",
+    "    o.next_steps = clip(o.next_steps, 400);",
+    "    o.notes      = clip(o.notes, 400);",
+    "    o.owner      = o.owner || 'Unassigned';",
+    "    o.updated_iso = o.updated_ts ? new Date(o.updated_ts * 1000).toISOString() : '';",
+    "    o.age_days    = o.updated_ts ? Math.floor((todayMs - o.updated_ts * 1000) / 86400000) : -1;",
+    "",
+    "    if (o.due) {",
+    "      const dueMs = Date.parse(o.due + 'T00:00:00Z');",
+    "      o.days_overdue = Number.isNaN(dueMs) ? 0 : Math.floor((todayMs - dueMs) / 86400000);",
+    "      o.overdue = o.days_overdue > 0;",
+    "    } else { o.days_overdue = 0; o.overdue = false; }",
+    "",
+    "    rows.push(o);",
+    "  }",
+    "  rows.sort((a, b) => (b.priority - a.priority) || (b.updated_ts - a.updated_ts));",
+    "",
+    "  const active   = rows.filter(r => !r.is_closed);",
+    "  const closedNow = rows.filter(r => r.is_closed);",
+    "  const counts = {",
+    "    open:        active.filter(r => r.status === 'Open').length,",
+    "    in_progress: active.filter(r => r.status === 'In Progress').length,",
+    "    on_hold:     active.filter(r => r.status === 'On-Hold').length,",
+    "    closed:      closedNow.length",
+    "  };",
+    "",
+    "  // ── Prior-week snapshot for change tracking ───────────────────────",
+    "  const existing = await dql(",
+    "    'fetch bizevents, from: -60d | filter event.type == \"cpl.snapshot\" and cpl.week == \"' + week + '\" | limit 1 | fields timestamp'",
+    "  );",
+    "  const alreadyStored = existing.length > 0;",
+    "",
+    "  const priorSnaps = await dql(",
+    "    'fetch bizevents, from: -60d | filter event.type == \"cpl.snapshot\" | sort timestamp desc | limit 2 | fields cpl.week, cpl.active, cpl.in_progress, cpl.open, cpl.on_hold, cpl.keys'",
+    "  );",
+    "  const priorSnap = priorSnaps.find(r => r['cpl.week'] !== week);",
+    "  const priorWeek = priorSnap ? priorSnap['cpl.week'] : null;",
+    "  const firstRun  = !priorSnap;",
+    "  const priorKeys = priorSnap ? (priorSnap['cpl.keys'] || '').split(';').filter(Boolean) : [];",
+    "  const priorIds  = new Set(priorKeys.map(k => k.split('~')[0]));",
+    "  const priorCounts = priorSnap ? {",
+    "    active:      Number(priorSnap['cpl.active']     ?? 0),",
+    "    in_progress: Number(priorSnap['cpl.in_progress'] ?? 0),",
+    "    open:        Number(priorSnap['cpl.open']        ?? 0),",
+    "    on_hold:     Number(priorSnap['cpl.on_hold']     ?? 0)",
+    "  } : null;",
+    "",
+    "  const curIds     = new Set(rows.map(r => r.id));",
+    "  const newItems   = active.filter(r => !priorIds.has(r.id));",
+    "  const removedIds = [...priorIds].filter(id => !curIds.has(id));",
+    "  const priorKeyMap = {};",
+    "  priorKeys.forEach(k => { const [id,,st] = k.split('~'); priorKeyMap[id] = st; });",
+    "  const changedItems = rows.filter(r => priorKeyMap[r.id] && priorKeyMap[r.id] !== r.status);",
+    "  const newlyClosed  = rows.filter(r => r.is_closed && priorKeyMap[r.id] && priorKeyMap[r.id] !== 'Closed');",
+    "",
+    "  if (!alreadyStored) {",
+    "    const itemEvents = rows.map(r => ({",
+    "      'event.type': 'cpl.item',",
+    "      'event.provider': 'cpl-weekly',",
+    "      'cpl.week': week,",
+    "      'cpl.id': r.id,",
+    "      'cpl.action': r.action,",
+    "      'cpl.status': r.status,",
+    "      'cpl.priority': r.priority,",
+    "      'cpl.priority_label': PRIORITY_LABEL[r.priority] ?? 'Unset',",
+    "      'cpl.owner': r.owner,",
+    "      'cpl.requestor': r.requestor,",
+    "      'cpl.next_steps': r.next_steps,",
+    "      'cpl.due': r.due,",
+    "      'cpl.updated_at': r.updated_iso,",
+    "      'cpl.age_days': r.age_days,",
+    "      'cpl.overdue': r.overdue,",
+    "      'cpl.days_overdue': r.days_overdue,",
+    "      'cpl.is_closed': r.is_closed",
+    "    }));",
+    "    for (let i = 0; i < itemEvents.length; i += 20) {",
+    "      await businessEventsClient.ingest({ body: itemEvents.slice(i, i + 20), type: 'application/json; charset=utf-8' });",
+    "    }",
+    "    await businessEventsClient.ingest({",
+    "      body: {",
+    "        'event.type': 'cpl.snapshot', 'event.provider': 'cpl-weekly',",
+    "        'cpl.week': week, 'cpl.prior_week': priorWeek ?? '',",
+    "        'cpl.total': rows.length, 'cpl.active': active.length,",
+    "        'cpl.open': counts.open, 'cpl.in_progress': counts.in_progress,",
+    "        'cpl.on_hold': counts.on_hold, 'cpl.closed': counts.closed,",
+    "        'cpl.new_count': newItems.length, 'cpl.changed_count': changedItems.length,",
+    "        'cpl.newly_closed_count': newlyClosed.length, 'cpl.removed_count': removedIds.length,",
+    "        'cpl.net_change': priorCounts ? active.length - priorCounts.active : 0,",
+    "        'cpl.overdue_count': active.filter(r => r.overdue).length,",
+    "        'cpl.keys': rows.map(r => r.id + '~' + r.updated_ts + '~' + r.status).join(';')",
+    "      },",
+    "      type: 'application/json; charset=utf-8'",
+    "    });",
+    "  }",
+    "",
+    "  // ── Build human-readable summary ──────────────────────────────────",
+    "  const lines = [];",
+    "  lines.push('Week: ' + week);",
+    "  lines.push('Active: ' + active.length + ' (' + counts.in_progress + ' in progress, ' +",
+    "    counts.open + ' open, ' + counts.on_hold + ' on-hold). ' +",
+    "    active.filter(r => r.overdue).length + ' past due. ' +",
+    "    counts.closed + ' items are Closed in the list overall.');",
+    "  if (firstRun) {",
+    "    lines.push('No prior week on record — this is the baseline snapshot.');",
+    "  } else {",
+    "    lines.push('Prior week (' + priorWeek + '): ' + priorCounts.active + ' active.');",
+    "    lines.push('Net change: ' + (active.length - priorCounts.active) +",
+    "      '. Completed: ' + newlyClosed.length + '. Deleted: ' + removedIds.length + '.');",
+    "    lines.push('New this week (' + newItems.length + '): ' +",
+    "      (newItems.length ? newItems.slice(0, 10).map(r => r.action).join('; ') : 'none'));",
+    "    lines.push('Updated (' + changedItems.length + '): ' +",
+    "      (changedItems.length ? changedItems.slice(0, 10).map(r => r.action).join('; ') : 'none'));",
+    "    lines.push('Completed (' + newlyClosed.length + '): ' +",
+    "      (newlyClosed.length ? newlyClosed.slice(0, 10).map(r => r.action).join('; ') : 'none'));",
+    "  }",
+    "  const stalest = active.filter(r => r.age_days >= 0).sort((a, b) => b.age_days - a.age_days).slice(0, 5);",
+    "  if (stalest.length) lines.push('Longest untouched: ' + stalest.map(r => r.action + ' (' + r.age_days + 'd, ' + r.status + ')').join('; '));",
+    "  const overdue = active.filter(r => r.overdue).sort((a, b) => b.days_overdue - a.days_overdue).slice(0, 5);",
+    "  if (overdue.length) lines.push('Past due: ' + overdue.map(r => r.action + ' (' + r.days_overdue + 'd late, owner ' + r.owner + ')').join('; '));",
+    "  lines.push('Snapshot written this run: ' + !alreadyStored);",
+    "",
+    "  const summaryText = clip(lines.join('\\n'), 3600);",
+    "  await businessEventsClient.ingest({",
+    "    body: { 'event.type': 'cpl.summary', 'event.provider': 'cpl-weekly', 'cpl.week': week, 'cpl.summary': summaryText },",
+    "    type: 'application/json; charset=utf-8'",
     "  });",
-    "  const summary = Object.assign({",
-    "    'event.type': 'cpl.report.summary',",
-    "    'event.provider': 'slack-list-reporter',",
-    "    'list.id': LIST_ID,",
-    "    'report.title': REPORT_TITLE,",
-    "    'report.date': today,",
-    "    'items.total': items.length,",
-    "    'timestamp': new Date().toISOString()",
-    "  }, countFields);",
-    "",
-    "  // ── Ingest via DT SDK (uses workflow's own credentials — no token needed) ──",
-    "  const events = [summary, ...perItemEvents];",
-    "  await businessEventsClient.ingest({ body: events });",
-    "",
-    "  console.log('BizEvents sent:', events.length, '| Counts:', JSON.stringify(counts));",
-    "  return { events_sent: events.length, counts };",
+    "  return summaryText;",
     "}"
   ];
   return lines.join('\n');
@@ -1142,26 +1387,51 @@ function downloadDTWorkflow() {
   var c = getCfg();
   if (!c.webhook) { alert('Enter a Webhook URL in the Configure step first.'); return; }
 
+  // Build COLS map: { [columnId]: fieldName }
+  // role 'title' maps to 'action' in the workflow
+  var roleToField = { title: 'action', status: 'status', priority: 'priority',
+    next_steps: 'next_steps', owner: 'owner', requestor: 'requestor',
+    due_date: 'due', notes: 'notes' };
+  var colsMap = {};
+  detectedFields.forEach(function(f) {
+    var role = fieldRoles[f.id];
+    if (role && roleToField[role]) colsMap[f.id] = roleToField[role];
+  });
+
+  // Build STATUS map: { [optionId]: humanLabel }  (optionMaps is already this shape)
+  var statusMap = {};
+  Object.keys(optionMaps).forEach(function(k) { statusMap[k] = optionMaps[k]; });
+
   var payload = buildPayload();
 
-  // Find status field ID
-  var statusFieldId = '';
-  detectedFields.forEach(function(f) { if (fieldRoles[f.id] === 'status') statusFieldId = f.id; });
-
-  // Cron expression — DT honours the timezone field so use configured local time
+  // Cron expression
   var dayMap = {Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5};
   var dayNum = dayMap[c.day] || 4;
   var timeParts = c.time.split(':');
   var hour = parseInt(timeParts[0] || '9', 10);
   var min  = parseInt(timeParts[1] || '0', 10);
   var cronExpr = min + ' ' + hour + ' * * ' + dayNum;
-
   var today = new Date().toISOString().slice(0, 10);
 
   var workflow = {
     title: c.title + ' — Weekly Workflow',
-    description: 'Auto-generated by the Slack List → PA Configurator. Triggers the CPL Report API (email + SharePoint) and ingests bizevents (cpl.report.summary + cpl.item.snapshot) to Dynatrace for project tracking.',
+    description: 'Auto-generated by the Slack List → PA Configurator. Schema v4. Sends the weekly CPL email via Power Automate, then ingests cpl.item + cpl.snapshot + cpl.summary bizevents into Dynatrace for the CPL Dashboard.',
     tasks: {
+      http_request_1: {
+        name: 'http_request_1',
+        action: 'dynatrace.automations:http-function',
+        description: 'Fetch current Slack List items',
+        active: true,
+        input: {
+          method: 'POST',
+          url: 'https://slack.com/api/slackLists.items.list',
+          headers: { 'Authorization': 'Bearer ' + slackToken, 'Content-Type': 'application/json' },
+          payload: JSON.stringify({ list_id: selectedListId })
+        },
+        position: { x: 0, y: 1 },
+        predecessors: [],
+        conditions: { states: {}, custom: '' }
+      },
       trigger_pa_report: {
         name: 'trigger_pa_report',
         action: 'dynatrace.automations:http-function',
@@ -1170,50 +1440,24 @@ function downloadDTWorkflow() {
         input: {
           method: 'POST',
           url: c.webhook,
-          headers: {'Content-Type': 'application/json'},
+          headers: { 'Content-Type': 'application/json' },
           payload: JSON.stringify(payload)
         },
-        position: {x: -1, y: 1},
+        position: { x: 2, y: 1 },
         predecessors: [],
-        conditions: {states: {}, custom: ''}
+        conditions: { states: {}, custom: '' }
       },
-      fetch_slack_items: {
-        name: 'fetch_slack_items',
-        action: 'dynatrace.automations:http-function',
-        description: 'Fetch current list items directly from Slack API (server-side — no CORS)',
-        active: true,
-        input: {
-          method: 'POST',
-          url: 'https://slack.com/api/slackLists.items.list',
-          headers: {
-            'Authorization': 'Bearer ' + slackToken,
-            'Content-Type': 'application/json'
-          },
-          payload: JSON.stringify({list_id: selectedListId})
-        },
-        position: {x: 1, y: 1},
-        predecessors: [],
-        conditions: {states: {}, custom: ''}
-      },
-      send_bizevents: {
-        name: 'send_bizevents',
+      bizevent_ingest: {
+        name: 'bizevent_ingest',
         action: 'dynatrace.automations:run-javascript',
-        description: 'Compute open/in-progress/closed counts and ingest cpl.report.summary + cpl.item.snapshot bizevents',
+        description: 'Process Slack items and ingest cpl.item + cpl.snapshot + cpl.summary bizevents. Deduplicates by week.',
         active: true,
         input: {
-          script: generateBizEventScript({
-            listId: selectedListId,
-            reportTitle: c.title,
-            statusFieldId: statusFieldId,
-            statusMap: optionMaps
-          })
+          script: generateFullBizEventScript({ colsMap: colsMap, statusMap: statusMap })
         },
-        position: {x: 0, y: 2},
-        predecessors: ['trigger_pa_report', 'fetch_slack_items'],
-        conditions: {
-          states: {trigger_pa_report: 'ANY', fetch_slack_items: 'SUCCESS'},
-          custom: ''
-        }
+        position: { x: 0, y: 2 },
+        predecessors: ['http_request_1'],
+        conditions: { states: { http_request_1: 'SUCCESS' }, custom: '' }
       }
     },
     trigger: {
@@ -1235,17 +1479,32 @@ function downloadDTWorkflow() {
         unknownPeriodicity: false
       }
     },
-    schemaVersion: 3,
+    schemaVersion: 4,
     type: 'STANDARD',
+    isActive: false,
     isPrivate: false
   };
 
   var text = JSON.stringify(workflow, null, 2);
-  var blob = new Blob([text], {type: 'application/json'});
+  var blob = new Blob([text], { type: 'application/json' });
   var safeName = c.title.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 40);
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = safeName + '_DT_Workflow.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+function downloadDashboard() {
+  // CPL Dashboard JSON — imports directly into DT via Dashboards → ⋮ → Import
+  // Format: raw content JSON (tiles/layouts/variables at top level, no name/type wrapper)
+  var dashboard = {"tiles":{"0":{"content":"# CPL Weekly Engagement Backlog\n\nActive items from the Slack CPL list, snapshotted weekly by the workflow. Closed items are retained in Dynatrace so throughput and history can be charted.\n\n**Filters** apply to the workload tiles only. Keep all values selected — an empty picker returns no rows. `minAge` filters to items untouched for at least that many days.\n\n**(all items)** tiles read the weekly rollup or the Closed set directly and ignore filters. Trend tiles use the dashboard timeframe (set to 90d+ for history).\n\nPer-item tiles deduplicate on item id and keep the newest event, so re-running the workflow in the same week is safe.","title":"","type":"markdown"},"1":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize activeItems = count()","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Active","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Active","recordField":"activeItems"}}},"2":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| filter cpl.days_overdue > 0\n| summarize pastDue = count()","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Past due","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Past due","recordField":"pastDue"}}},"3":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp desc\n| limit 1\n| fields newItems = toLong(cpl.new_count)","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"New this week (all items)","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"New","recordField":"newItems"}}},"4":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp desc\n| limit 1\n| fieldsAdd completed = toLong(coalesce(cpl.newly_closed_count, 0))\n| fields completed","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Completed this week (all items)","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Completed","recordField":"completed"}}},"5":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp desc\n| limit 1\n| fields netChange = toLong(cpl.net_change)","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Net change vs last week (all items)","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Net change","recordField":"netChange"}}},"6":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status == \"Closed\"\n| summarize closedTotal = count()","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Closed in list (all items)","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Closed","recordField":"closedTotal"}}},"7":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {status = cpl.status}\n| sort items desc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"By status","type":"data","visualization":"pieChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"status","valueAxisLabel":"items"}}}},"8":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {priorityRank = cpl.priority, priority = cpl.priority_label}\n| sort priorityRank desc\n| fieldsRemove priorityRank","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"By priority","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"priority","valueAxisLabel":"items"}}}},"9":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {owner = cpl.owner}\n| sort items desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Workload by owner","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"owner","valueAxisLabel":"items"}}}},"10":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {requestor = requestorName}\n| sort items desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"By requestor","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"requestor","valueAxisLabel":"items"}}}},"11":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| fieldsAdd bucketRank = if(cpl.age_days < 14, 1, else: if(cpl.age_days < 30, 2, else: if(cpl.age_days < 60, 3, else: if(cpl.age_days < 90, 4, else: 5))))\n| fieldsAdd bucket = if(bucketRank == 1, \"0-13d\", else: if(bucketRank == 2, \"14-29d\", else: if(bucketRank == 3, \"30-59d\", else: if(bucketRank == 4, \"60-89d\", else: \"90d+\"))))\n| summarize items = count(), by: {bucketRank, bucket}\n| sort bucketRank asc\n| fieldsRemove bucketRank","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Age distribution","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"age","valueAxisLabel":"items"}}}},"12":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp asc\n| fields timestamp, active = cpl.active, closed = cpl.closed, inProgress = cpl.in_progress, open = cpl.open, onHold = cpl.on_hold","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Active and closed over time (all items)","type":"data","visualization":"lineChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"gapPolicy":"connect"}}},"13":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp asc\n| fields week = cpl.week, new = toLong(cpl.new_count), completed = toLong(coalesce(cpl.newly_closed_count, 0)), updated = toLong(cpl.changed_count)","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Throughput per week (all items)","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"week","valueAxisLabel":"items"}}}},"14":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| fields priorityRank = cpl.priority, action = cpl.action, status = cpl.status, priority = cpl.priority_label, owner = cpl.owner, requestor = requestorName, due = cpl.due, ageDays = cpl.age_days, nextSteps = cpl.next_steps\n| sort priorityRank desc, ageDays desc\n| fieldsRemove priorityRank","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Active engagements","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false,"table":{"lineWrapIds":[["nextSteps"]]}}},"15":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| fields action = cpl.action, status = cpl.status, priority = cpl.priority_label, owner = cpl.owner, ageDays = cpl.age_days\n| sort ageDays desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Longest untouched","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false}},"16":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| filter cpl.days_overdue > 0\n| fields action = cpl.action, owner = cpl.owner, requestor = requestorName, status = cpl.status, due = cpl.due, daysOverdue = cpl.days_overdue\n| sort daysOverdue desc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Past due detail","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false}},"17":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| filter cpl.status == \"On-Hold\"\n| fields action = cpl.action, owner = cpl.owner, priority = cpl.priority_label, ageDays = cpl.age_days, nextSteps = cpl.next_steps\n| sort ageDays desc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"On-Hold, oldest first","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false,"table":{"lineWrapIds":[["nextSteps"]]}}},"18":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {owner = cpl.owner, status = cpl.status}\n| sort items desc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Owner by status","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false}},"19":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status == \"Closed\"\n| summarize completed = count(), by: {owner = cpl.owner}\n| sort completed desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Completed by owner (all items)","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"owner","valueAxisLabel":"completed"}}}},"20":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status == \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| summarize completed = count(), by: {requestor = requestorName}\n| sort completed desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Completed by requestor (all items)","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"requestor","valueAxisLabel":"completed"}}}},"21":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status == \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| fields action = cpl.action, priority = cpl.priority_label, owner = cpl.owner, requestor = requestorName, due = cpl.due, daysSinceUpdate = cpl.age_days, nextSteps = cpl.next_steps\n| sort daysSinceUpdate asc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Closed items (all items)","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false,"table":{"lineWrapIds":[["nextSteps"]]}}},"23":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.summary\"\n| sort timestamp desc\n| limit 5\n| fields week = cpl.week, summary = cpl.summary","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Weekly summary (all items)","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false,"table":{"columnWidths":{"[\"summary\"]":1410},"lineWrapIds":[["summary"]]}}}},"variables":[{"editable":true,"input":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| summarize items = count(), by: {cpl.owner}\n| fields owner = cpl.owner\n| sort owner asc","key":"owner","multiple":true,"name":"Owner","type":"query","version":3,"visible":true},{"editable":true,"input":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| summarize items = count(), by: {requestorName}\n| fields requestor = requestorName\n| sort requestor asc","key":"requestor","multiple":true,"name":"Requestor","type":"query","version":3,"visible":true},{"editable":true,"input":"Open,In Progress,On-Hold","key":"status","multiple":true,"name":"Status","type":"csv","version":3,"visible":true},{"editable":true,"input":"High,Medium,Low,Unset","key":"priority","multiple":true,"name":"Priority","type":"csv","version":3,"visible":true},{"editable":true,"input":"0,14,30,60,90,120","key":"minAge","multiple":false,"name":"Min age (days)","type":"csv","version":3,"visible":true},{"editable":true,"key":"search","name":"Search","type":"text","version":3,"visible":true}],"annotations":[],"settings":{},"layouts":{"0":{"h":4,"w":24,"x":0,"y":0},"1":{"h":4,"w":4,"x":0,"y":4},"2":{"h":4,"w":4,"x":4,"y":4},"3":{"h":4,"w":4,"x":8,"y":4},"4":{"h":4,"w":4,"x":12,"y":4},"5":{"h":4,"w":4,"x":16,"y":4},"6":{"h":4,"w":4,"x":20,"y":4},"7":{"h":6,"w":8,"x":0,"y":8},"8":{"h":6,"w":8,"x":8,"y":8},"9":{"h":6,"w":8,"x":16,"y":8},"10":{"h":6,"w":12,"x":0,"y":14},"11":{"h":6,"w":12,"x":12,"y":14},"12":{"h":6,"w":12,"x":0,"y":20},"13":{"h":6,"w":12,"x":12,"y":20},"14":{"h":9,"w":24,"x":0,"y":26},"15":{"h":7,"w":12,"x":0,"y":35},"16":{"h":7,"w":12,"x":12,"y":35},"17":{"h":7,"w":12,"x":0,"y":42},"18":{"h":7,"w":12,"x":12,"y":42},"19":{"h":6,"w":12,"x":0,"y":49},"20":{"h":6,"w":12,"x":12,"y":49},"21":{"h":8,"w":24,"x":0,"y":55},"23":{"h":9,"w":24,"x":0,"y":63}},"version":22,"baseQueries":[],"rows":[]};
+
+  var text = JSON.stringify(dashboard, null, 2);
+  var blob = new Blob([text], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'CPL_Dashboard.json';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   URL.revokeObjectURL(a.href);
 }
