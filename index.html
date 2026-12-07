@@ -338,6 +338,44 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
       </ol>
     </div>
   </div>
+
+  <!-- OpenPipeline card — always shown -->
+  <div class="card">
+    <h2>&#128260; OpenPipeline — routing &amp; processing</h2>
+    <p class="sub">OpenPipeline lets you transform, enrich, and route bizevents <em>before</em> they are stored in Grail. Use it to send CPL events to your custom retention bucket, mask sensitive fields, or add computed attributes at ingest time.</p>
+    <div class="steps-guide">
+      <strong>Route CPL events to your custom bucket:</strong>
+      <ol>
+        <li>Go to <strong>DT &rarr; Data &amp; AI &rarr; OpenPipeline</strong></li>
+        <li>Select the <strong>Business Events</strong> pipeline (or create a new one)</li>
+        <li>Add a <strong>Routing</strong> processor at the end of the pipeline</li>
+        <li>Set the matcher to: <code>matchesValue(event.provider, "cpl-weekly")</code></li>
+        <li>Set the destination to your custom bucket (e.g. <code>cpl_weekly_reports</code>)</li>
+        <li>Save &amp; activate. All future <code>cpl.item</code>, <code>cpl.snapshot</code>, and <code>cpl.summary</code> events will land in that bucket.</li>
+      </ol>
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">&#9888;&#65039; Routing rules only apply to <strong>newly ingested</strong> events. Existing events stay in whichever bucket they were written to.</p>
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#eff6ff;border-color:#93c5fd">
+      <strong>&#127381; Optional processing steps (add before routing):</strong>
+      <ol>
+        <li><strong>Field transformation</strong> &mdash; use a <strong>Field extraction</strong> processor to parse or rename fields, e.g. split <code>cpl.owner</code> into first/last name if your Slack display names follow a pattern</li>
+        <li><strong>Data enrichment</strong> &mdash; add a <strong>Fields add</strong> processor to stamp a constant like <code>cpl.account = "HCA"</code> on every event so you can filter by account in multi-tenant setups</li>
+        <li><strong>Privacy / masking</strong> &mdash; use a <strong>Mask</strong> processor on <code>cpl.action</code> or <code>cpl.next_steps</code> if the list contains PII before data leaves your environment</li>
+        <li><strong>Filter out noise</strong> &mdash; use a <strong>Filter</strong> processor to drop test runs or events with <code>cpl.total == 0</code> (empty list fetches) so they don&rsquo;t inflate history</li>
+        <li><strong>Metric extraction</strong> &mdash; use a <strong>Metric extraction</strong> processor on <code>cpl.snapshot</code> events to push <code>cpl.active</code>, <code>cpl.overdue_count</code> etc. as DT metrics — then you can use them in anomaly detectors and SLOs</li>
+      </ol>
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#fefce8;border-color:#fde047">
+      <strong>&#128161; Metric extraction example (for anomaly detection):</strong>
+      <p style="margin:4px 0 8px;font-size:13px">In OpenPipeline, add a <strong>Metric extraction</strong> processor on the Business Events pipeline with matcher <code>event.type == "cpl.snapshot"</code>:</p>
+      <ul style="list-style:disc;padding-left:18px;font-size:13px;line-height:1.7">
+        <li>Metric key: <code>cpl.active.gauge</code> &nbsp;|&nbsp; Value field: <code>cpl.active</code> &nbsp;|&nbsp; Dimensions: <code>event.provider</code></li>
+        <li>Metric key: <code>cpl.overdue.gauge</code> &nbsp;|&nbsp; Value field: <code>cpl.overdue_count</code></li>
+      </ul>
+      <p style="margin:8px 0 0;font-size:13px">Once extracted, go to <strong>DT &rarr; Automations &rarr; Anomaly Detectors</strong> and add a static-threshold or adaptive-baseline detector on <code>cpl.active.gauge</code> to alert when active items spike unexpectedly.</p>
+    </div>
+  </div>
+
   <div class="card" id="sendNowCard" class="hidden">
     <div class="dl-box" style="background:#f0fdf4;border-color:#86efac">
       <div class="icon">&#9889;</div>
