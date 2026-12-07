@@ -271,6 +271,42 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
       <pre id="payloadPre"></pre>
     </div>
   </div>
+  <!-- Credential Vault setup card — shown when webhook URL is set -->
+  <div class="card" id="credVaultCard" style="display:none;border:2px solid #f59e0b;background:#fffbeb">
+    <h2>&#128273; Required: Set up DT Credential Vault first</h2>
+    <p class="sub" style="color:#92400e;font-weight:600">Before importing the DT workflow, store your Slack tokens in Dynatrace Credential Vault. The workflow reads tokens from Vault — no secrets are embedded in the JSON file.</p>
+    <div class="steps-guide" style="background:#fef3c7;border-color:#fcd34d">
+      <strong>&#128204; Step 1 — Create two entries in DT Credential Vault:</strong>
+      <p style="margin:6px 0 4px;font-size:13px">Go to <strong>DT &rarr; Settings &rarr; Credential Vault &rarr; Add new credential</strong></p>
+      <ol>
+        <li>
+          <strong>Entry 1 — Access Token</strong><br>
+          Type: <strong>Token</strong> &nbsp;|&nbsp; Name: <code>slack-cpl-access-token</code><br>
+          Token value: <span id="vaultAccessTokenDisplay" style="font-family:monospace;font-size:12px;background:#fff;border:1px solid #d1d5db;padding:2px 6px;border-radius:3px;word-break:break-all">Connect Slack (Step 1) to see your token here</span>
+        </li>
+        <li style="margin-top:10px">
+          <strong>Entry 2 — Refresh Token</strong><br>
+          Type: <strong>Token</strong> &nbsp;|&nbsp; Name: <code>slack-cpl-refresh-token</code><br>
+          Token value: <span id="vaultRefreshTokenDisplay" style="font-family:monospace;font-size:12px;background:#fff;border:1px solid #d1d5db;padding:2px 6px;border-radius:3px;word-break:break-all">Connect Slack (Step 1) to see your token here</span>
+        </li>
+      </ol>
+      <p style="margin:10px 0 0;font-size:12px;color:#78350f">&#9888;&#65039; Save the <strong>Credential IDs</strong> that DT assigns (shown after creating each entry) — you&rsquo;ll need them in the next step.</p>
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#ecfdf5;border-color:#6ee7b7">
+      <strong>&#128204; Step 2 — Update the credential IDs in the downloaded workflow:</strong>
+      <ol>
+        <li>Download the DT Workflow JSON (button below)</li>
+        <li>Open it in a text editor and find <code>"tokenSecretId": "SLACK_CPL_ACCESS_TOKEN_ID"</code></li>
+        <li>Replace <code>SLACK_CPL_ACCESS_TOKEN_ID</code> with the actual credential ID from DT (looks like <code>CREDENTIALS_VAULT-XXXXXXXXXXXXXXXXX</code>)</li>
+        <li>Save and import the updated JSON into DT &rarr; Automations &rarr; Workflows &rarr; <strong>&#8942; &rarr; Import</strong></li>
+      </ol>
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#eff6ff;border-color:#93c5fd">
+      <strong>&#128204; Step 3 — Keep tokens fresh automatically:</strong>
+      <p style="margin:4px 0 0;font-size:13px">Download the <strong>CPL Update DT Vault</strong> PA flow (button below). Add a call to this flow at the end of your existing daily token rotation PA flow — it will push fresh tokens to DT Credential Vault every day, so the weekly workflow always has a valid token.</p>
+    </div>
+  </div>
+
   <!-- DT Workflow download card — shown when webhook URL is set -->
   <div class="card" id="dtWorkflowCard" class="hidden">
     <div class="dl-box" style="background:#f0f9ff;border-color:#7dd3fc">
@@ -290,7 +326,8 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
         <li>Open the workflow &rarr; check the schedule (day &amp; time)</li>
         <li>Toggle it <strong>Active</strong></li>
         <li>Run it manually once to verify bizevents appear: <strong>DT &rarr; Notebooks &rarr; New</strong> &rarr; paste <code>fetch bizevents, from: -1h | filter event.type == "cpl.snapshot"</code></li>
-        <li>&#9888;&#65039; The Slack token is embedded in the JSON &mdash; move it to a DT credential vault before sharing the workflow</li>
+        <li>&#9888;&#65039; Replace <code>SLACK_CPL_ACCESS_TOKEN_ID</code> in the JSON with the credential ID from DT Credential Vault (see the setup card above)</li>
+        <li>Download and add the <strong>CPL Update DT Vault</strong> PA flow to your daily rotation flow (button below) so tokens stay fresh every week</li>
       </ol>
     </div>
   </div>
@@ -312,6 +349,26 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
       <strong>Tiles populate after the first workflow run.</strong> To verify data is flowing: paste this into a DT Notebook: <code>fetch bizevents, from: -1h | filter startsWith(event.type, "cpl.")</code>
     </div>
   </div>
+  <!-- CPL Update DT Vault PA flow download card — shown when webhook URL is set -->
+  <div class="card" id="dtVaultFlowCard" style="display:none">
+    <div class="dl-box" style="background:#fff7ed;border-color:#fdba74">
+      <div class="icon">&#128260;</div>
+      <button class="btn" style="background:#ea580c;color:#fff;font-size:15px;padding:14px 32px;border-radius:6px;cursor:pointer" onclick="downloadVaultUpdateFlow()">&#8595; Download CPL Update DT Vault (.json)</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">PA flow that pushes fresh Slack tokens to DT Credential Vault &mdash; call this at the end of your daily token rotation flow</p>
+    </div>
+    <div class="steps-guide" style="margin-top:14px">
+      <strong>After importing into Power Automate:</strong>
+      <ol>
+        <li>Open the flow &rarr; find the <strong>Initialize Variables</strong> action at the top</li>
+        <li>Set <code>dtEnvironmentUrl</code> to your DT environment base URL (e.g. <code>https://abc12345.apps.dynatrace.com</code>)</li>
+        <li>Set <code>dtApiToken</code> to a DT API token with <code>credentialVault.write</code> scope (generate in DT &rarr; Access Tokens)</li>
+        <li>Set <code>accessTokenCredId</code> to the credential ID of your <code>slack-cpl-access-token</code> entry (e.g. <code>CREDENTIALS_VAULT-XXXXXXXXXXXXXXXXX</code>)</li>
+        <li>Set <code>refreshTokenCredId</code> to the credential ID of your <code>slack-cpl-refresh-token</code> entry</li>
+        <li>In your daily token rotation flow, add an HTTP action at the end that POSTs to this flow&rsquo;s URL with <code>&#123;"access_token": "...", "refresh_token": "..."&#125;</code></li>
+      </ol>
+    </div>
+  </div>
+
   <!-- Bucketing / data retention card — always shown -->
   <div class="card">
     <h2>&#128274; Data retention &amp; bucketing</h2>
@@ -412,6 +469,7 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
 
 <script>
 var slackToken = '';
+var slackRefreshToken = '';
 var slackUid = '';
 var detectedFields = [];
 var fieldRoles = {};
@@ -468,6 +526,7 @@ window.addEventListener('load', function() {
   }
   if (params.get('token')) {
     slackToken = decodeURIComponent(params.get('token'));
+    slackRefreshToken = decodeURIComponent(params.get('refresh') || '');
     slackUid = params.get('uid') || 'you';
     history.replaceState(null, '', location.pathname);
     document.getElementById('connectedUser').textContent = slackUid;
@@ -1463,7 +1522,8 @@ function downloadDTWorkflow() {
         input: {
           method: 'POST',
           url: 'https://slack.com/api/lists.items.list',
-          headers: { 'Authorization': 'Bearer ' + slackToken, 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json' },
+          authentication: { type: 'CREDENTIALS_VAULT', tokenSecretId: 'SLACK_CPL_ACCESS_TOKEN_ID' },
           payload: JSON.stringify({ list_id: selectedListId })
         },
         position: { x: 0, y: 1 },
@@ -1533,6 +1593,130 @@ function downloadDTWorkflow() {
   URL.revokeObjectURL(a.href);
 }
 
+function downloadVaultUpdateFlow() {
+  // PA flow JSON that updates DT Credential Vault entries with fresh Slack tokens.
+  // User imports this into Power Automate and calls it from their daily rotation flow.
+  var flow = {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {},
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "access_token": { "type": "string" },
+              "refresh_token": { "type": "string" }
+            },
+            "required": ["access_token", "refresh_token"]
+          }
+        }
+      }
+    },
+    "actions": {
+      "Initialize_DT_Env_URL": {
+        "runAfter": {},
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [{
+            "name": "dtEnvironmentUrl",
+            "type": "string",
+            "value": "https://YOUR_ENV_ID.apps.dynatrace.com"
+          }]
+        },
+        "description": "CONFIGURE: Replace with your DT environment base URL"
+      },
+      "Initialize_DT_API_Token": {
+        "runAfter": { "Initialize_DT_Env_URL": ["Succeeded"] },
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [{
+            "name": "dtApiToken",
+            "type": "string",
+            "value": "YOUR_DT_API_TOKEN_WITH_CREDENTIALVAULT_WRITE"
+          }]
+        },
+        "description": "CONFIGURE: DT API token with credentialVault.write scope (DT → Access Tokens → Generate)"
+      },
+      "Initialize_Access_Token_Cred_ID": {
+        "runAfter": { "Initialize_DT_API_Token": ["Succeeded"] },
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [{
+            "name": "accessTokenCredId",
+            "type": "string",
+            "value": "CREDENTIALS_VAULT-XXXXXXXXXXXXXXXXX"
+          }]
+        },
+        "description": "CONFIGURE: Credential ID of your slack-cpl-access-token entry in DT Credential Vault"
+      },
+      "Initialize_Refresh_Token_Cred_ID": {
+        "runAfter": { "Initialize_Access_Token_Cred_ID": ["Succeeded"] },
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [{
+            "name": "refreshTokenCredId",
+            "type": "string",
+            "value": "CREDENTIALS_VAULT-YYYYYYYYYYYYYYYYY"
+          }]
+        },
+        "description": "CONFIGURE: Credential ID of your slack-cpl-refresh-token entry in DT Credential Vault"
+      },
+      "Update_Access_Token_in_DT_Vault": {
+        "runAfter": { "Initialize_Refresh_Token_Cred_ID": ["Succeeded"] },
+        "type": "Http",
+        "inputs": {
+          "method": "PUT",
+          "uri": "@{concat(variables('dtEnvironmentUrl'), '/api/v2/credentials/', variables('accessTokenCredId'))}",
+          "headers": {
+            "Authorization": "@{concat('Api-Token ', variables('dtApiToken'))}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "name": "slack-cpl-access-token",
+            "type": "TOKEN",
+            "token": "@{triggerBody()?['access_token']}"
+          }
+        }
+      },
+      "Update_Refresh_Token_in_DT_Vault": {
+        "runAfter": { "Update_Access_Token_in_DT_Vault": ["Succeeded"] },
+        "type": "Http",
+        "inputs": {
+          "method": "PUT",
+          "uri": "@{concat(variables('dtEnvironmentUrl'), '/api/v2/credentials/', variables('refreshTokenCredId'))}",
+          "headers": {
+            "Authorization": "@{concat('Api-Token ', variables('dtApiToken'))}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "name": "slack-cpl-refresh-token",
+            "type": "TOKEN",
+            "token": "@{triggerBody()?['refresh_token']}"
+          }
+        }
+      },
+      "Respond_200": {
+        "runAfter": { "Update_Refresh_Token_in_DT_Vault": ["Succeeded"] },
+        "type": "Response",
+        "inputs": {
+          "statusCode": 200,
+          "body": { "ok": true, "message": "DT Credential Vault updated with fresh Slack tokens." }
+        }
+      }
+    },
+    "outputs": {}
+  };
+  var blob = new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'CPL_Update_DT_Vault.json';
+  a.click();
+}
+
 function downloadDashboard() {
   // CPL Dashboard JSON — imports directly into DT via Dashboards → ⋮ → Import
   // Format: raw content JSON (tiles/layouts/variables at top level, no name/type wrapper)
@@ -1568,6 +1752,13 @@ function goStep(n) {
     var hasWebhook = !!document.getElementById('cfgWebhook').value.trim();
     document.getElementById('sendNowCard').className = hasWebhook ? 'card' : 'card hidden';
     document.getElementById('dtWorkflowCard').className = hasWebhook ? 'card' : 'card hidden';
+    document.getElementById('credVaultCard').style.display = hasWebhook ? '' : 'none';
+    document.getElementById('dtVaultFlowCard').style.display = hasWebhook ? '' : 'none';
+    // Populate token displays in credential vault card
+    if (hasWebhook) {
+      document.getElementById('vaultAccessTokenDisplay').textContent = slackToken || '(not available — re-connect Slack)';
+      document.getElementById('vaultRefreshTokenDisplay').textContent = slackRefreshToken || '(not available — re-connect Slack)';
+    }
     document.getElementById('sendStatus').textContent = '';
   }
   [1,2,3,4,5].forEach(function(i) {
