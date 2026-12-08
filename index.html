@@ -374,6 +374,7 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
   <div class="card">
     <h2>Map your fields</h2>
     <p class="sub">Fields auto-detected from your list. Assign each a semantic role &mdash; items marked <span style="font-size:10px;color:#059669;font-weight:600">auto</span> were guessed from the name, confirm or change them.</p>
+    <div id="fieldMappingLegend"></div>
     <table>
       <thead><tr><th>Field ID</th><th>Detected name</th><th>Sample values</th><th>Type</th><th>Semantic role</th></tr></thead>
       <tbody id="fieldTableBody"></tbody>
@@ -1021,6 +1022,10 @@ var ROLE_LABELS = {
   'notes': 'Notes',
   'requestor': 'Requestor'
 };
+// Minimum fields needed for the report to work
+var REQUIRED_ROLES = ['title', 'status'];
+// Strongly recommended — report works without them but is much less useful
+var RECOMMENDED_ROLES = ['owner', 'next_steps'];
 var STD_STATES = ['In Progress','Open','On-Hold','Closed','Done','-- other --'];
 
 window.addEventListener('load', function() {
@@ -1228,12 +1233,26 @@ function parseItems(items) {
 function renderFieldTable() {
   var tb = document.getElementById('fieldTableBody');
   tb.innerHTML = '';
+
+  // Inject legend above the table on first render
+  var legendEl = document.getElementById('fieldMappingLegend');
+  if (legendEl) {
+    legendEl.innerHTML = '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:12px">'
+      + '<span style="background:#fef2f2;border:1.5px solid #f87171;color:#b91c1c;padding:2px 8px;border-radius:4px;font-weight:700">★ Required</span>'
+      + '<span style="color:#6b7280">Title/Name + Status must be mapped — without them the report will be empty.</span>'
+      + '<span style="background:#fefce8;border:1.5px solid #fbbf24;color:#92400e;padding:2px 8px;border-radius:4px;font-weight:700">✦ Recommended</span>'
+      + '<span style="color:#6b7280">Owner + Next Steps make the report most useful.</span>'
+      + '</div>';
+  }
+
   detectedFields.forEach(function(f) {
     var currentRole = fieldRoles[f.id] || '-- skip --';
-    // A role is "custom" if it's not blank and not one of the predefined ROLES
     var isCustom = currentRole && ROLES.indexOf(currentRole) === -1;
     var auto = !isCustom && currentRole && currentRole !== '-- skip --';
     var selectVal = isCustom ? '-- custom --' : currentRole;
+    var isRequired = REQUIRED_ROLES.indexOf(currentRole) !== -1;
+    var isRecommended = RECOMMENDED_ROLES.indexOf(currentRole) !== -1;
+
     var opts = ROLES.map(function(r) {
       return '<option value="' + r + '"' + (selectVal === r ? ' selected' : '') + '>' + (ROLE_LABELS[r] || r) + '</option>';
     }).join('');
@@ -1243,9 +1262,21 @@ function renderFieldTable() {
       : (f.samples||[]).slice(0,3).join(' · ') || '--';
     var customVal = isCustom ? currentRole.replace(/"/g, '&quot;') : '';
     var customHidden = isCustom ? '' : 'display:none;';
+
+    // Row background
+    var rowBg = isRequired ? 'background:#fef2f2;' : (isRecommended ? 'background:#fefce8;' : '');
+
+    // Required / recommended badge next to field name
+    var reqBadge = isRequired
+      ? '<span style="background:#fef2f2;border:1px solid #f87171;color:#b91c1c;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:5px">★ Required</span>'
+      : (isRecommended
+        ? '<span style="background:#fefce8;border:1px solid #fbbf24;color:#92400e;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:5px">✦ Rec.</span>'
+        : '');
+
     var tr = document.createElement('tr');
+    tr.setAttribute('style', rowBg);
     tr.innerHTML = '<td><span class="fid">' + f.id + '</span></td>'
-      + '<td>' + f.name + (auto ? '<span class="auto-tag"> auto</span>' : '') + '</td>'
+      + '<td>' + f.name + (auto ? '<span class="auto-tag"> auto</span>' : '') + reqBadge + '</td>'
       + '<td><span class="sample" title="' + sampleText + '">' + sampleText + '</span></td>'
       + '<td><span class="badge ' + (f.type==='select' ? 'b-purple">Select' : 'b-blue">Text') + '</span></td>'
       + '<td>'
@@ -1271,8 +1302,8 @@ function onRoleChange(sel) {
     customInput.style.display = 'none';
     fieldRoles[fid] = sel.value;
   }
+  renderFieldTable(); // refreshes required/recommended badges
   renderOptTable();
-  updateHint();
 }
 
 function renderOptTable() {
@@ -1462,7 +1493,8 @@ function getItemFieldVal(item, fieldId, role) {
   if (!item || !item.fields) return '';
   var f = null;
   for (var i = 0; i < item.fields.length; i++) {
-    if ((item.fields[i].key || item.fields[i].id) === fieldId) { f = item.fields[i]; break; }
+    var fi = item.fields[i];
+    if (fi.column_id === fieldId || fi.key === fieldId || fi.id === fieldId) { f = fi; break; }
   }
   if (!f) return '';
   if (role === 'status') {
@@ -1648,13 +1680,63 @@ function sendViaPa(btn) {
   }
 
   tokenPromise.then(function(accessToken) {
-    paStatusEl.textContent = 'Triggering PA flow…';
-    var payload = buildPayload();
-    payload.access_token = accessToken;
-    return fetch(c.webhook, {
+    paStatusEl.textContent = 'Fetching list items…';
+    var netlifyBase2 = (c.netlifyUrl || window.location.origin).replace(/\/$/, '');
+    return fetch(netlifyBase2 + '/.netlify/functions/slack-proxy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ method: 'slackLists.items.list', token: accessToken, params: { list_id: selectedListId } })
+    }).then(function(r) { return r.json(); }).then(function(data) {
+      if (!data.ok) throw new Error('Slack error: ' + (data.error || 'unknown'));
+      var rawItems = data.items || data.listItems || [];
+
+      // Build a reverse map: role → fieldId  (e.g. 'title' → 'Col0A7N0R416W')
+      var roleToId = {};
+      detectedFields.forEach(function(f) {
+        var role = fieldRoles[f.id];
+        if (role && role !== '-- skip --') roleToId[role] = f.id;
+      });
+
+      // Flatten each item so PA Select can use simple property access
+      function getFlat(item, role) {
+        var fid = roleToId[role];
+        if (!fid) return '';
+        return getItemFieldVal(item, fid, role);
+      }
+
+      var flatItems = rawItems.map(function(item) {
+        var title      = getFlat(item, 'title') || getFlat(item, 'name');
+        var statusRaw  = (function() {
+          var fid = roleToId['status'];
+          if (!fid || !item.fields) return '';
+          for (var i = 0; i < item.fields.length; i++) {
+            if (item.fields[i].column_id === fid || item.fields[i].key === fid || item.fields[i].id === fid)
+              return item.fields[i].value || '';
+          }
+          return '';
+        })();
+        return {
+          title:       title,
+          action_item: title,
+          status_raw:  statusRaw,
+          status:      optionMaps[statusRaw] || OPTION_NAME_MAP[statusRaw] || statusRaw,
+          owner:       getFlat(item, 'owner'),
+          next_steps:  getFlat(item, 'next_steps') || getFlat(item, 'notes'),
+          notes:       getFlat(item, 'notes') || getFlat(item, 'next_steps'),
+          due_date:    getFlat(item, 'due_date'),
+          requestor:   getFlat(item, 'requestor')
+        };
+      });
+
+      paStatusEl.textContent = 'Triggering PA flow…';
+      var payload = buildPayload();
+      payload.access_token = accessToken;
+      payload.items = flatItems;   // pre-flattened: PA Select uses item()?['title'] etc.
+      return fetch(c.webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
     });
   }).then(function(r) {
     btn.disabled = false;
@@ -1750,16 +1832,18 @@ function downloadFlow() {
     else if (r==='notes') notesF=f;
   });
 
-  var sel = { id: "@item()?['id']" };
-  if (tf) sel.action_item = xp(tf.id, 'text');
-  if (sf) { sel.status_raw = xp(sf.id, 'select'); sel.status = statusExpr(sf.id); }
-  if (nf) sel.next_steps = xp(nf.id, 'text');
-  // Use userIdReplace() for fields that may contain Slack user IDs — it wraps
-  // the XPath expression with replace() calls for every mapped uid → display name
-  if (of_) sel.owner = userIdReplace(of_.id);
-  if (pf) sel.priority = xp(pf.id, 'text');
-  if (df) sel.due = xp(df.id, 'text');
-  if (notesF) sel.notes = xp(notesF.id, 'text');
+  // Items are pre-flattened by sendViaPa() before reaching PA, so use direct
+  // property access here — no XPath needed.
+  var sel = {};
+  sel.action_item = "@{item()?['title']}";
+  sel.title       = "@{item()?['title']}";
+  sel.status_raw  = "@{item()?['status_raw']}";
+  sel.status      = "@{item()?['status']}";
+  sel.owner       = "@{item()?['owner']}";
+  sel.next_steps  = "@{item()?['next_steps']}";
+  sel.notes       = "@{item()?['notes']}";
+  sel.due         = "@{item()?['due_date']}";
+  sel.requestor   = "@{item()?['requestor']}";
 
   var closedOptId = null;
   Object.keys(optionMaps).forEach(function(k) { if (optionMaps[k]==='Closed') closedOptId=k; });
@@ -1788,23 +1872,13 @@ function downloadFlow() {
     + '<tbody>@{variables(\'ActiveRowsHTML\')}</tbody></table></div>';
 
   var actions = {
-    "STEP_1_Token_Rotation_Placeholder": {
-      type: "Compose", runAfter: {},
-      inputs: "REPLACE THIS: Add your Slack OAuth refresh-token rotation steps here. See docs/build-your-flow.md Section 2."
-    },
-    "STEP_2_HTTP_Fetch_List": {
-      type: "Http", runAfter: { "STEP_1_Token_Rotation_Placeholder": ["Succeeded"] },
-      inputs: { method: "POST", uri: "https://slack.com/api/slackLists.items.list",
-        headers: { "Authorization": "Bearer YOUR_XOXP_TOKEN_HERE", "Content-Type": "application/json; charset=utf-8" },
-        body: { list_id: selectedListId } }
-    },
-    "STEP_3_Parse_JSON": {
-      type: "ParseJson", runAfter: { "STEP_2_HTTP_Fetch_List": ["Succeeded"] },
-      inputs: { content: "@body('STEP_2_HTTP_Fetch_List')", schema: { type: "object", properties: { ok: { type: "boolean" }, items: { type: "array" } } } }
-    },
+    // Items arrive pre-flattened in triggerBody()?['items'] — sent by the
+    // "Send via PA" button (or DT Workflow) which already extracted all field
+    // values from the Slack List API response in JavaScript before triggering.
+    // No Slack API call or JSON parse is needed inside this flow.
     "STEP_4_Select_Fields": {
-      type: "Select", runAfter: { "STEP_3_Parse_JSON": ["Succeeded"] },
-      inputs: { from: "@body('STEP_3_Parse_JSON')?['items']", select: sel }
+      type: "Select", runAfter: {},
+      inputs: { from: "@triggerBody()?['items']", select: sel }
     },
     "STEP_5_Filter_Non_Empty": {
       type: "Query", runAfter: { "STEP_4_Select_Fields": ["Succeeded"] },
@@ -1813,7 +1887,7 @@ function downloadFlow() {
     "STEP_6_Filter_Active": {
       type: "Query", runAfter: { "STEP_5_Filter_Non_Empty": ["Succeeded"] },
       inputs: { from: "@body('STEP_5_Filter_Non_Empty')",
-        where: closedOptId ? "@not(equals(item()?['status_raw'],'" + closedOptId + "'))" : "@not(equals(item()?['action_item'],''))" }
+        where: "@not(equals(item()?['status'],'Closed'))" }
     },
     "STEP_7_Init_HTML_Var": {
       type: "InitializeVariable", runAfter: { "STEP_6_Filter_Active": ["Succeeded"] },
