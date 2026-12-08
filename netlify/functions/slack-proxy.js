@@ -21,7 +21,7 @@ exports.handler = async (event) => {
   }
 
   // Allowlist of permitted Slack methods
-  const ALLOWED = ['lists.items.list', 'lists.list', 'lists.info'];
+  const ALLOWED = ['slackLists.items.list', 'files.list'];
   if (!ALLOWED.includes(method)) {
     return { statusCode: 403, body: 'Method not allowed: ' + method };
   }

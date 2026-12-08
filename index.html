@@ -79,11 +79,11 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
 <body>
 
 <div class="header">
-  <h1>Slack List &rarr; Power Automate Configurator</h1>
-  <p>Connect once &middot; pick your list &middot; download a ready-to-import flow JSON</p>
+  <h1 id="mainTitle">CPL Report Automation Configurator</h1>
+  <p id="mainSubtitle">Choose your report source to get started</p>
 </div>
 
-<div class="steps-bar">
+<div class="steps-bar" id="stepsBar">
   <div class="step-tab active" id="tab1">1 &middot; Connect Slack</div>
   <div class="step-tab" id="tab2">2 &middot; Pick a List</div>
   <div class="step-tab" id="tab3">3 &middot; Map Fields</div>
@@ -93,6 +93,187 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
 
 <div class="wrap">
 
+<!-- MODE PICKER — shown before anything else -->
+<div id="modePicker">
+  <div class="card" style="border-left:4px solid #6366f1;background:#fafafe;text-align:center;padding:36px 24px">
+    <h2 style="font-size:19px;margin-bottom:8px">What&rsquo;s your report source?</h2>
+    <p class="sub" style="max-width:500px;margin:0 auto 28px">Choose how you currently track your CPL account work. The configurator will generate the right Power Automate flows and Dynatrace workflow for your setup.</p>
+    <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap">
+      <button onclick="pickMode('slack')" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 32px;border:2px solid #e2e8f0;border-radius:12px;background:#fff;cursor:pointer;min-width:200px;transition:.15s;font-family:inherit" onmouseover="this.style.borderColor='#6366f1';this.style.background='#eef2ff'" onmouseout="this.style.borderColor='#e2e8f0';this.style.background='#fff'">
+        <span style="font-size:36px">&#128203;</span>
+        <span style="font-size:15px;font-weight:700;color:#1a1a2e">Slack List</span>
+        <span style="font-size:12px;color:#64748b;text-align:center">Your CPL backlog lives in a Slack List. Dynatrace rotates the token, fetches items weekly, and can email a report via PA.</span>
+      </button>
+      <button onclick="pickMode('onenote')" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 32px;border:2px solid #e2e8f0;border-radius:12px;background:#fff;cursor:pointer;min-width:200px;transition:.15s;font-family:inherit" onmouseover="this.style.borderColor='#7c3aed';this.style.background='#f5f3ff'" onmouseout="this.style.borderColor='#e2e8f0';this.style.background='#fff'">
+        <span style="font-size:36px">&#128214;</span>
+        <span style="font-size:15px;font-weight:700;color:#1a1a2e">OneNote Page</span>
+        <span style="font-size:12px;color:#64748b;text-align:center">Your weekly report is written in OneNote. PA reads the page content and emails it — no premium connectors needed.</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ONENOTE FLOW — shown when onenote mode is picked -->
+<div id="stepOnenote" style="display:none">
+  <div class="card" style="border-left:4px solid #7c3aed;background:#faf5ff">
+    <h2>&#128214; OneNote &rarr; Email Report Setup</h2>
+    <p class="sub">This generates a Power Automate flow that reads a OneNote page on a schedule and emails it. No Slack, no premium connectors &mdash; just Office 365 Outlook and OneNote (both standard connectors).</p>
+    <div style="background:#ede9fe;border:1px solid #c4b5fd;border-radius:7px;padding:12px 14px;font-size:12px;color:#4c1d95;margin-bottom:16px;line-height:1.6">
+      &#128161; <strong>How it works:</strong> PA reads your chosen OneNote page each week &rarr; emails the content to your recipient. After importing the flow you&rsquo;ll re-link the OneNote page from a dropdown in PA (no manual URL needed).
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>1. Email settings</h2>
+    <div class="grid2">
+      <div class="fg"><label>Send report to *</label><input type="email" id="onEmail" placeholder="you@company.com"></div>
+      <div class="fg"><label>Email subject</label><input type="text" id="onSubject" placeholder="CPL Weekly Report"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Schedule</h2>
+    <div class="grid2">
+      <div class="fg"><label>Day of week</label>
+        <select id="onDay"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select>
+      </div>
+      <div class="fg"><label>Time (24h, Eastern)</label><input type="time" id="onTime" value="09:00"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Optional: also trigger a Power Automate webhook</h2>
+    <p class="sub">If you have a separate PA flow (e.g. the CPL Report API flow) that accepts an HTTP trigger, paste its URL here and the flow will POST the page content to it as well.</p>
+    <div class="fg"><label>PA webhook URL <span style="font-weight:400;color:#94a3b8">(optional)</span></label><input type="text" id="onWebhook" placeholder="https://prod-xx.westus.logic.azure.com/workflows/..."></div>
+  </div>
+
+  <div class="card" style="border:2px solid #e0e7ff">
+    <h2>4. Download your flows</h2>
+    <p class="sub">Download the OneNote &rarr; Email flow. Optionally also download the <strong>Email &rarr; SharePoint</strong> store flow (watches for &ldquo;CPL Report&rdquo; emails and saves them to SharePoint automatically).</p>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px">
+      <button class="btn btn-primary" style="font-size:14px;padding:12px 24px" onclick="downloadOneNoteFlow()">&#8595; Download OneNote &rarr; Email Flow</button>
+      <div id="onDownloadStatus" style="font-size:13px;color:#6366f1;align-self:center"></div>
+    </div>
+
+    <div style="border-top:1px solid #e2e8f0;padding-top:16px;margin-top:4px">
+      <div style="font-size:13px;font-weight:600;color:#1a1a2e;margin-bottom:4px">Also want to auto-save incoming CPL report emails to SharePoint?</div>
+      <p style="font-size:12px;color:#64748b;margin-bottom:12px">The <strong>Email &rarr; SharePoint</strong> flow watches your inbox for emails with &ldquo;CPL Report&rdquo; in the subject and saves attachments (or the email body) to a SharePoint folder automatically.</p>
+      <div class="grid2" style="margin-bottom:12px">
+        <div class="fg"><label>Subject filter keyword</label><input type="text" id="onStoreKeyword" value="CPL Report" placeholder="CPL Report"></div>
+        <div class="fg"><label>SharePoint site URL</label><input type="text" id="onStoreSite" placeholder="https://yourcompany.sharepoint.com/sites/YourSite"></div>
+      </div>
+      <div class="fg"><label>SharePoint folder path</label><input type="text" id="onStorePath" value="/FFP452024_HCA  Information Technology  Services Inc/Deliverables/Weekly Activity Report" placeholder="/Documents/Weekly Reports"></div>
+      <button class="btn btn-secondary" style="font-size:13px;padding:9px 20px" onclick="downloadEmailStoreFlow()">&#8595; Download Email &rarr; SharePoint Store Flow</button>
+      <div id="onStoreStatus" style="font-size:13px;color:#6366f1;margin-top:8px"></div>
+    </div>
+
+    <div class="steps-guide" style="margin-top:16px">
+      <strong>After importing either flow into PA:</strong>
+      <ol>
+        <li>PA will ask you to connect <strong>Office 365 Outlook</strong> and (for OneNote flow) <strong>OneNote</strong> — use your existing connections</li>
+        <li>Open the <strong>Get page content</strong> action &rarr; re-select your notebook, section, and page from the dropdowns</li>
+        <li>Run a manual test to verify the email arrives correctly</li>
+        <li>Turn on the flow</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-secondary" onclick="pickMode('')">&#8592; Change source</button>
+  </div>
+</div>
+
+<!-- OVERVIEW CARD — only shown in Slack mode -->
+<div id="slackOverviewCard" style="display:none">
+<!-- OVERVIEW CARD — always visible -->
+<div class="card" style="border-left:4px solid #6366f1;background:#fafafe">
+  <h2 style="margin-bottom:10px">What this configurator does</h2>
+  <p style="font-size:13px;color:#334155;line-height:1.7;margin-bottom:16px">
+    This tool connects a <strong>Slack List</strong> (your CPL backlog) to a <strong>Dynatrace workflow</strong> that runs every week. Each run: rotates your Slack OAuth token, fetches the latest list items, writes them into Dynatrace as queryable bizevents (for the dashboard and history), then optionally fires a webhook to a <strong>Power Automate</strong> flow that emails a formatted HTML report and archives it to SharePoint.
+  </p>
+
+  <!-- Ideal flow -->
+  <div style="font-size:12px;font-weight:700;color:#1a1a2e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">How it runs each week (once deployed):</div>
+  <div style="display:flex;align-items:flex-start;gap:0;flex-wrap:wrap;margin-bottom:20px;font-size:11px;font-weight:600">
+    <div style="background:#312e81;color:#fff;padding:8px 12px;border-radius:6px;text-align:center;min-width:88px">
+      <div style="font-size:16px;margin-bottom:3px">&#128260;</div>Read token<br>bizevent<br><span style="font-weight:400;font-size:10px;color:#a5b4fc">cpl.slack.token</span>
+    </div>
+    <div style="color:#94a3b8;font-size:16px;padding:12px 4px">&rarr;</div>
+    <div style="background:#1e3a5f;color:#fff;padding:8px 12px;border-radius:6px;text-align:center;min-width:88px">
+      <div style="font-size:16px;margin-bottom:3px">&#128273;</div>Rotate token<br>via Slack<br><span style="font-weight:400;font-size:10px;color:#93c5fd">oauth.v2.access</span>
+    </div>
+    <div style="color:#94a3b8;font-size:16px;padding:12px 4px">&rarr;</div>
+    <div style="background:#1e3a5f;color:#fff;padding:8px 12px;border-radius:6px;text-align:center;min-width:88px">
+      <div style="font-size:16px;margin-bottom:3px">&#128190;</div>Store new<br>token back<br><span style="font-weight:400;font-size:10px;color:#93c5fd">cpl.slack.token</span>
+    </div>
+    <div style="color:#94a3b8;font-size:16px;padding:12px 4px">&rarr;</div>
+    <div style="background:#4a154b;color:#fff;padding:8px 12px;border-radius:6px;text-align:center;min-width:88px">
+      <div style="font-size:16px;margin-bottom:3px">&#128272;</div>Fetch Slack<br>List items<br><span style="font-weight:400;font-size:10px;color:#e9d5ff">slackLists API</span>
+    </div>
+    <div style="color:#94a3b8;font-size:16px;padding:12px 4px">&rarr;</div>
+    <div style="background:#312e81;color:#fff;padding:8px 12px;border-radius:6px;text-align:center;min-width:88px">
+      <div style="font-size:16px;margin-bottom:3px">&#128202;</div>Ingest to<br>Grail<br><span style="font-weight:400;font-size:10px;color:#a5b4fc">cpl.item etc.</span>
+    </div>
+    <div style="color:#94a3b8;font-size:16px;padding:12px 4px">&rarr;</div>
+    <div style="background:#0369a1;color:#fff;padding:8px 12px;border-radius:6px;text-align:center;min-width:88px">
+      <div style="font-size:16px;margin-bottom:3px">&#9889;</div>Trigger PA<br>webhook<br><span style="font-weight:400;font-size:10px;color:#bae6fd">optional</span>
+    </div>
+  </div>
+
+  <!-- Step cards -->
+  <div style="font-size:12px;font-weight:700;color:#1a1a2e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">What you&rsquo;ll do in this configurator (5 steps):</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:16px">
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:11px 13px">
+      <div style="font-size:11px;font-weight:700;color:#6366f1;margin-bottom:3px">STEP 1 &mdash; Connect Slack</div>
+      <div style="font-size:12px;color:#334155;line-height:1.5">Authorize the app with your Slack account. Your OAuth refresh token is captured here — it&rsquo;s how the DT workflow accesses your list each week without asking you to log in again.</div>
+    </div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:11px 13px">
+      <div style="font-size:11px;font-weight:700;color:#6366f1;margin-bottom:3px">STEP 2 &mdash; Pick a List</div>
+      <div style="font-size:12px;color:#334155;line-height:1.5">Select which Slack List to track. The configurator reads your list&rsquo;s columns and a sample of its current items so it can pre-fill the field mappings in the next step.</div>
+    </div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:11px 13px">
+      <div style="font-size:11px;font-weight:700;color:#6366f1;margin-bottom:3px">STEP 3 &mdash; Map Fields</div>
+      <div style="font-size:12px;color:#334155;line-height:1.5">Tell the tool which column is the title, status, owner, due date, etc. These mappings are baked into the generated workflow and report so data lands in the right fields automatically.</div>
+    </div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:11px 13px">
+      <div style="font-size:11px;font-weight:700;color:#6366f1;margin-bottom:3px">STEP 4 &mdash; Configure</div>
+      <div style="font-size:12px;color:#334155;line-height:1.5">Set the schedule, your DT environment URL and API token, and your Slack app credentials for token rotation. Optionally add a webhook URL to trigger the weekly email report.</div>
+    </div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:11px 13px">
+      <div style="font-size:11px;font-weight:700;color:#6366f1;margin-bottom:3px">STEP 5 &mdash; Download &amp; Deploy</div>
+      <div style="font-size:12px;color:#334155;line-height:1.5">Seed your refresh token to DT (one click), download the DT Workflow JSON + CPL Dashboard JSON, import both into Dynatrace. The workflow runs itself every week from that point.</div>
+    </div>
+  </div>
+
+  <!-- Prerequisites vs Optional -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:4px">
+    <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:7px;padding:12px 14px">
+      <div style="font-size:11px;font-weight:700;color:#166534;margin-bottom:6px">&#9989; REQUIRED</div>
+      <ul style="font-size:12px;color:#166534;line-height:1.8;padding-left:14px;margin:0">
+        <li>Slack workspace where the <strong>CPL Automation app</strong> has been approved by an admin</li>
+        <li>A <strong>Dynatrace SaaS or Managed</strong> environment</li>
+        <li>Your <strong>Netlify site URL</strong> where this configurator is deployed (the <code>/slack-rotate</code> function there holds the client secret — users never see it)</li>
+        <li>A DT API token with <code>bizevents.ingest</code> scope (for the one-time seed)</li>
+      </ul>
+    </div>
+    <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:12px 14px">
+      <div style="font-size:11px;font-weight:700;color:#78350f;margin-bottom:6px">&#11088; OPTIONAL</div>
+      <ul style="font-size:12px;color:#78350f;line-height:1.8;padding-left:14px;margin:0">
+        <li><strong>Power Automate webhook URL</strong> — only needed if you want the weekly email report. The DT workflow + dashboard work without it.</li>
+        <li><strong>SharePoint site &amp; folder</strong> — for archiving report HTML files. PA flow handles this.</li>
+        <li><strong>Custom DT bucket</strong> — for longer retention or restricted token storage.</li>
+        <li><strong>Security context</strong> — to restrict who can query the token bizevent in DT.</li>
+      </ul>
+    </div>
+  </div>
+  <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:7px;padding:10px 14px;margin-top:10px;font-size:12px;color:#991b1b;line-height:1.6">
+    &#128274; <strong>Retention reminder:</strong> All bizevents — <code>cpl.slack.token</code>, <code>cpl.item</code>, <code>cpl.snapshot</code>, <code>cpl.summary</code> — default to <strong>35-day retention</strong> in the DT default bucket. Create a custom bucket (see Step 5) with longer retention (e.g. 395 days) if you want trending history. For the token bizevent specifically, aim for at least <strong>5&times; your workflow interval</strong> (5 weeks minimum) so older tokens remain available as a fallback.
+  </div>
+</div>
+</div><!-- end slackOverviewCard -->
+
+<div id="slackSteps" style="display:none">
 <!-- STEP 1 -->
 <div id="step1">
   <div class="card">
@@ -245,8 +426,14 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
     <div class="sec">SharePoint <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; optional, for archiving reports</span></div>
     <div class="fg"><label>SharePoint site URL</label><input type="text" id="cfgSpSite" placeholder="https://yourcompany.sharepoint.com/sites/YourSite"></div>
     <div class="fg"><label>Folder path</label><input type="text" id="cfgSpPath" placeholder="/Documents/Weekly Reports"></div>
-    <div class="sec">Dynatrace Bizevents <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; optional, for tracking</span></div>
-    <div class="fg"><label>Dynatrace environment URL</label><input type="text" id="cfgDtUrl" placeholder="https://abc12345.live.dynatrace.com"></div>
+    <div class="sec">Dynatrace <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; required for token storage &amp; workflow</span></div>
+    <div class="grid2">
+      <div class="fg"><label>DT Environment URL</label><input type="text" id="cfgDtUrl" placeholder="https://abc12345.live.dynatrace.com"></div>
+      <div class="fg"><label>DT API Token <span style="font-weight:400;color:#94a3b8">(scope: bizevents.ingest)</span></label><input type="text" id="cfgDtApiToken" placeholder="dt0c01.XXXXXX..."></div>
+    </div>
+    <div class="sec">Token Rotation <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; the DT workflow calls your Netlify site to rotate tokens (credentials stay server-side)</span></div>
+    <div class="fg"><label>Netlify site URL <span style="font-weight:400;color:#94a3b8">(the URL this configurator is hosted on &mdash; e.g. <code>https://cpl-slacktoemailandsharepoint.netlify.app</code>)</span></label><input type="text" id="cfgNetlifyUrl" placeholder="https://your-site.netlify.app"></div>
+    <div class="fg"><label>Security context <span style="font-weight:400;color:#94a3b8">(optional — restricts token bizevent visibility via DT IAM; e.g. <code>cpl-token-rotation</code>)</span></label><input type="text" id="cfgSecurityContext" placeholder="cpl-token-rotation"></div>
     <div class="sec">Shared Flow Webhook <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; paste this into your Dynatrace Workflow or test directly</span></div>
     <div class="fg"><label>Webhook URL <span style="font-weight:400;color:#94a3b8">(CPL Report API &mdash; HTTP trigger URL from Power Automate)</span></label><input type="text" id="cfgWebhook" placeholder="https://prod-xx.westus.logic.azure.com/workflows/..."></div>
   </div>
@@ -271,39 +458,88 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
       <pre id="payloadPre"></pre>
     </div>
   </div>
-  <!-- Credential Vault setup card — shown when webhook URL is set -->
-  <div class="card" id="credVaultCard" style="display:none;border:2px solid #f59e0b;background:#fffbeb">
-    <h2>&#128273; Required: Set up DT Credential Vault first</h2>
-    <p class="sub" style="color:#92400e;font-weight:600">Before importing the DT workflow, store your Slack tokens in Dynatrace Credential Vault. The workflow reads tokens from Vault — no secrets are embedded in the JSON file.</p>
-    <div class="steps-guide" style="background:#fef3c7;border-color:#fcd34d">
-      <strong>&#128204; Step 1 — Create two entries in DT Credential Vault:</strong>
-      <p style="margin:6px 0 4px;font-size:13px">Go to <strong>DT &rarr; Settings &rarr; Credential Vault &rarr; Add new credential</strong></p>
-      <ol>
-        <li>
-          <strong>Entry 1 — Access Token</strong><br>
-          Type: <strong>Token</strong> &nbsp;|&nbsp; Name: <code>slack-cpl-access-token</code><br>
-          Token value: <span id="vaultAccessTokenDisplay" style="font-family:monospace;font-size:12px;background:#fff;border:1px solid #d1d5db;padding:2px 6px;border-radius:3px;word-break:break-all">Connect Slack (Step 1) to see your token here</span>
-        </li>
-        <li style="margin-top:10px">
-          <strong>Entry 2 — Refresh Token</strong><br>
-          Type: <strong>Token</strong> &nbsp;|&nbsp; Name: <code>slack-cpl-refresh-token</code><br>
-          Token value: <span id="vaultRefreshTokenDisplay" style="font-family:monospace;font-size:12px;background:#fff;border:1px solid #d1d5db;padding:2px 6px;border-radius:3px;word-break:break-all">Connect Slack (Step 1) to see your token here</span>
-        </li>
-      </ol>
-      <p style="margin:10px 0 0;font-size:12px;color:#78350f">&#9888;&#65039; Save the <strong>Credential IDs</strong> that DT assigns (shown after creating each entry) — you&rsquo;ll need them in the next step.</p>
+  <!-- Seed token card — shown when webhook URL is set -->
+  <div class="card" id="seedTokenCard" style="display:none;border:2px solid #6366f1;background:#eef2ff">
+    <h2>&#128640; Required: Seed your Slack refresh token to Dynatrace</h2>
+    <p class="sub" style="color:#3730a3;font-weight:600">The DT workflow stores tokens as a <code>cpl.slack.token</code> bizevent. Click below to ingest your initial refresh token — the workflow will auto-rotate it every run after that.</p>
+
+    <div style="background:#fff;border:1px solid #c7d2fe;border-radius:8px;padding:14px;margin-bottom:12px">
+      <div style="font-size:12px;font-weight:600;color:#475569;margin-bottom:6px">Refresh token from your Slack OAuth:</div>
+      <div id="seedRefreshTokenDisplay" style="font-family:monospace;font-size:11px;background:#f8fafc;border:1px solid #e2e8f0;padding:8px 10px;border-radius:5px;word-break:break-all;color:#1a1a2e">(Connect Slack in Step 1 first)</div>
     </div>
-    <div class="steps-guide" style="margin-top:12px;background:#ecfdf5;border-color:#6ee7b7">
-      <strong>&#128204; Step 2 — Update the credential IDs in the downloaded workflow:</strong>
+
+    <!-- API Token generation instructions -->
+    <div class="steps-guide" style="background:#eff6ff;border-color:#93c5fd;margin-bottom:12px">
+      <strong>&#128273; Generate a DT API Token for seeding (one-time setup):</strong>
       <ol>
-        <li>Download the DT Workflow JSON (button below)</li>
-        <li>Open it in a text editor and find <code>"tokenSecretId": "SLACK_CPL_ACCESS_TOKEN_ID"</code></li>
-        <li>Replace <code>SLACK_CPL_ACCESS_TOKEN_ID</code> with the actual credential ID from DT (looks like <code>CREDENTIALS_VAULT-XXXXXXXXXXXXXXXXX</code>)</li>
-        <li>Save and import the updated JSON into DT &rarr; Automations &rarr; Workflows &rarr; <strong>&#8942; &rarr; Import</strong></li>
+        <li>Go to <strong>DT &rarr; Access Tokens</strong> (search for &ldquo;Access Tokens&rdquo; in the DT menu, or navigate to <code>Settings &rarr; Integration &rarr; Dynatrace API</code>)</li>
+        <li>Click <strong>Generate new token</strong></li>
+        <li>Give it a name like <code>cpl-token-seed</code></li>
+        <li>Under <strong>API v2 scopes</strong>, enable: <strong><code>Ingest bizevents</code></strong> (<code>bizevents.ingest</code>)</li>
+        <li>Click <strong>Generate</strong>, copy the token, paste it into the <strong>DT API Token</strong> field in Step 4</li>
       </ol>
+      <p style="margin-top:6px;font-size:12px;color:#1e40af">&#9888;&#65039; This token is only used to seed the initial bizevent from your browser. The <strong>DT workflow itself</strong> uses its own built-in service account to query and ingest bizevents — no token needed inside the workflow.</p>
     </div>
-    <div class="steps-guide" style="margin-top:12px;background:#eff6ff;border-color:#93c5fd">
-      <strong>&#128204; Step 3 — Keep tokens fresh automatically:</strong>
-      <p style="margin:4px 0 0;font-size:13px">Download the <strong>CPL Update DT Vault</strong> PA flow (button below). Add a call to this flow at the end of your existing daily token rotation PA flow — it will push fresh tokens to DT Credential Vault every day, so the weekly workflow always has a valid token.</p>
+
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn btn-primary" onclick="seedTokenToDT()" id="seedTokenBtn">&#9650; Seed token to Dynatrace</button>
+      <span id="seedTokenStatus" style="font-size:13px;color:#64748b"></span>
+    </div>
+    <p style="font-size:12px;color:#64748b;margin-bottom:12px">If the seed button fails with a CORS error, your DT environment blocks cross-origin requests from the browser. Use the command below instead:</p>
+    <div style="display:flex;gap:0;margin-bottom:0;border-radius:8px 8px 0 0;overflow:hidden;border:1px solid #334155;border-bottom:none">
+      <button onclick="switchSeedTab('curl')" id="seedTabCurl" style="flex:1;padding:7px 14px;font-size:12px;font-weight:600;background:#1e293b;color:#94a3b8;border:none;cursor:pointer;border-right:1px solid #334155;transition:.15s" class="seed-tab-active">bash / curl</button>
+      <button onclick="switchSeedTab('ps')" id="seedTabPs" style="flex:1;padding:7px 14px;font-size:12px;font-weight:600;background:#0f172a;color:#64748b;border:none;cursor:pointer;transition:.15s">PowerShell</button>
+    </div>
+    <div class="payload-box" style="margin-bottom:0;border-radius:0 0 8px 8px">
+      <button class="copy-btn" id="copySeedCurlBtn" onclick="copySeedCurl()">Copy</button>
+      <pre id="seedCurlPre" style="color:#e2e8f0;font-size:11px;font-family:'Fira Mono',monospace;white-space:pre;line-height:1.6"></pre>
+    </div>
+
+    <div class="steps-guide" style="margin-top:14px;background:#f0fdf4;border-color:#86efac">
+      <strong>How it works after seeding:</strong>
+      <ol>
+        <li>The <strong>rotate_token</strong> task reads the latest <code>cpl.slack.token</code> bizevent to get your refresh token</li>
+        <li>It calls <code>oauth.v2.access</code> → Slack returns a fresh access token (valid 12 h) + new refresh token</li>
+        <li>The new refresh token is written back as a new <code>cpl.slack.token</code> bizevent with a <code>stored_at</code> date</li>
+        <li>The fresh access token is passed to <strong>fetch_list_items</strong> — no Credential Vault needed</li>
+      </ol>
+      <p style="margin-top:8px;font-size:12px;color:#166534">&#9989; Refresh tokens don&rsquo;t expire &mdash; even if rotation fails one week, the previous bizevent still has a valid token the workflow can fall back on.</p>
+    </div>
+  </div>
+
+  <!-- Token security card — shown when webhook URL is set -->
+  <div class="card" id="tokenSecurityCard" style="display:none;border:2px solid #dc2626;background:#fef2f2">
+    <h2>&#128274; Token security — restrict who can query <code>cpl.slack.token</code></h2>
+    <p class="sub" style="color:#991b1b">By default, any DT user with <code>bizevents.read</code> access can query your refresh token. Use one or both of the options below to lock it down.</p>
+
+    <div class="steps-guide" style="background:#fff7ed;border-color:#fdba74">
+      <strong>Option A &mdash; <code>dt.security_context</code> (recommended, built into the bizevent):</strong>
+      <p style="margin:6px 0 4px;font-size:13px">Adding a <code>dt.security_context</code> field to the bizevent means only DT users (and service accounts) explicitly granted that security context in an IAM policy can query it. All other users get zero results, even with <code>bizevents.read</code>.</p>
+      <ol>
+        <li>Choose a context name, e.g. <code>cpl-token-rotation</code></li>
+        <li>In Step 4, enter it in the <strong>Security context</strong> field — it will be embedded in the seed payload and in the workflow&rsquo;s rotate_token script automatically</li>
+        <li>After seeding, go to <strong>DT &rarr; IAM &rarr; Policies</strong> &rarr; find or create a policy that grants <code>bizevents:read</code> <em>scoped to</em> <code>cpl-token-rotation</code></li>
+        <li>Assign that policy to your workflow&rsquo;s service account and any admins who need access. Remove it from general roles.</li>
+      </ol>
+      <p style="font-size:12px;color:#92400e;margin-top:6px">&#9888;&#65039; The workflow&rsquo;s built-in service account must have this security context granted or the <strong>rotate_token</strong> task will return 0 records.</p>
+    </div>
+
+    <div class="steps-guide" style="margin-top:12px;background:#f0fdf4;border-color:#86efac">
+      <strong>Option B &mdash; Dedicated restricted bucket:</strong>
+      <p style="margin:6px 0 4px;font-size:13px">Route <code>cpl.slack.token</code> events into a separate bucket that has tighter IAM policies than your main CPL bucket.</p>
+      <ol>
+        <li>Go to <strong>DT &rarr; Data &amp; AI &rarr; Data Management &rarr; Buckets</strong> &rarr; <strong>Add bucket</strong></li>
+        <li>Name it <code>cpl_token_store</code>, set retention to <strong>35 days</strong> (tokens rotate weekly, 5 weeks of history is plenty)</li>
+        <li>Add a routing rule: <code>event.type == "cpl.slack.token"</code> (exact match)</li>
+        <li>In <strong>DT IAM &rarr; Policies</strong>, create a policy that restricts <code>storage:buckets:read</code> for <code>cpl_token_store</code> to only the workflow service account and admins</li>
+        <li>Remove general <code>bizevents.read</code> access to this bucket from broad roles</li>
+      </ol>
+      <p style="font-size:12px;color:#166534;margin-top:6px">&#9989; Combining Option A + B gives defence-in-depth: even if someone gains bucket access, the security context check blocks the query.</p>
+    </div>
+
+    <div class="steps-guide" style="margin-top:12px;background:#fafafa;border-color:#cbd5e1">
+      <strong>&#128221; If you prefer storing tokens as DT Logs instead of bizevents:</strong>
+      <p style="margin:6px 0 4px;font-size:13px">Log entries support the same <code>dt.security_context</code> field and bucket routing. Ingest via <code>POST /api/v2/logs/ingest</code> with <code>log.source: cpl.slack.token</code> and <code>content: &lt;token&gt;</code>. Query in the workflow with <code>fetch logs | filter log.source == "cpl.slack.token"</code>. The tradeoff: log retention is usually shorter and log data is indexed differently — bizevents are the better fit for structured key-value token storage.</p>
     </div>
   </div>
 
@@ -315,19 +551,18 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
       <p style="font-size:12px;color:#64748b;margin-top:10px">Import into Dynatrace &rarr; Automations &rarr; Workflows &rarr; <strong>&#8942; &rarr; Import</strong></p>
     </div>
     <div class="steps-guide" style="margin-top:14px">
-      <strong>What the workflow does (3 tasks):</strong>
+      <strong>What the workflow does (4 tasks):</strong>
       <ol>
-        <li><strong>http_request_1</strong> &mdash; fetches current Slack List items directly from the Slack API (server-side, no CORS)</li>
-        <li><strong>bizevent_ingest</strong> &mdash; JS task that runs after http_request_1 and ingests three bizevent types into Dynatrace: <code>cpl.item</code> (one per list item), <code>cpl.snapshot</code> (weekly rollup), <code>cpl.summary</code> (human-readable text summary). No extra token needed &mdash; uses the workflow&rsquo;s built-in DT credentials.</li>
-        <li><strong>trigger_pa_report</strong> &mdash; POSTs your payload to the CPL Report API &rarr; generates the email &amp; uploads HTML to SharePoint (runs in parallel with the bizevent task)</li>
+        <li><strong>rotate_token</strong> &mdash; JS task: queries the latest <code>cpl.slack.token</code> bizevent for your refresh token, calls your <strong>Netlify <code>/slack-rotate</code> endpoint</strong> (which holds the client secret server-side — never in this script), gets a fresh access token (valid 12 h), then stores the new refresh token as a new <code>cpl.slack.token</code> bizevent with a <code>stored_at</code> date</li>
+        <li><strong>fetch_list_items</strong> &mdash; HTTP task: fetches current Slack List items using the access token from <strong>rotate_token</strong>. Runs server-side inside DT &mdash; no CORS.</li>
+        <li><strong>bizevent_ingest</strong> &mdash; JS task: ingests <code>cpl.item</code> (one per list item), <code>cpl.snapshot</code> (weekly rollup), <code>cpl.summary</code> (AI summary) into Dynatrace Grail. Deduplicates by week.</li>
+        <li><strong>trigger_pa_report</strong> &mdash; HTTP task: POSTs your payload to the CPL Report API &rarr; generates the email &amp; uploads HTML to SharePoint (runs in parallel with bizevent_ingest)</li>
       </ol>
       <strong>After importing:</strong>
       <ol>
-        <li>Open the workflow &rarr; check the schedule (day &amp; time)</li>
-        <li>Toggle it <strong>Active</strong></li>
-        <li>Run it manually once to verify bizevents appear: <strong>DT &rarr; Notebooks &rarr; New</strong> &rarr; paste <code>fetch bizevents, from: -1h | filter event.type == "cpl.snapshot"</code></li>
-        <li>&#9888;&#65039; Replace <code>SLACK_CPL_ACCESS_TOKEN_ID</code> in the JSON with the credential ID from DT Credential Vault (see the setup card above)</li>
-        <li>Download and add the <strong>CPL Update DT Vault</strong> PA flow to your daily rotation flow (button below) so tokens stay fresh every week</li>
+        <li>Seed your refresh token first using the card above (&#8593;) &mdash; the workflow needs a <code>cpl.slack.token</code> bizevent to exist before it can run</li>
+        <li>Open the workflow &rarr; check the schedule (day &amp; time), then toggle it <strong>Active</strong></li>
+        <li>Run it manually once and verify: <strong>DT &rarr; Notebooks &rarr; New</strong> &rarr; <code>fetch bizevents, from: -1h | filter event.type == "cpl.snapshot"</code></li>
       </ol>
     </div>
   </div>
@@ -347,25 +582,6 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
         <li><strong>Filter variables</strong> &mdash; Owner, Requestor, Status, Priority, Min age (days)</li>
       </ol>
       <strong>Tiles populate after the first workflow run.</strong> To verify data is flowing: paste this into a DT Notebook: <code>fetch bizevents, from: -1h | filter startsWith(event.type, "cpl.")</code>
-    </div>
-  </div>
-  <!-- CPL Update DT Vault PA flow download card — shown when webhook URL is set -->
-  <div class="card" id="dtVaultFlowCard" style="display:none">
-    <div class="dl-box" style="background:#fff7ed;border-color:#fdba74">
-      <div class="icon">&#128260;</div>
-      <button class="btn" style="background:#ea580c;color:#fff;font-size:15px;padding:14px 32px;border-radius:6px;cursor:pointer" onclick="downloadVaultUpdateFlow()">&#8595; Download CPL Update DT Vault (.json)</button>
-      <p style="font-size:12px;color:#64748b;margin-top:10px">PA flow that pushes fresh Slack tokens to DT Credential Vault &mdash; call this at the end of your daily token rotation flow</p>
-    </div>
-    <div class="steps-guide" style="margin-top:14px">
-      <strong>After importing into Power Automate:</strong>
-      <ol>
-        <li>Open the flow &rarr; find the <strong>Initialize Variables</strong> action at the top</li>
-        <li>Set <code>dtEnvironmentUrl</code> to your DT environment base URL (e.g. <code>https://abc12345.apps.dynatrace.com</code>)</li>
-        <li>Set <code>dtApiToken</code> to a DT API token with <code>credentialVault.write</code> scope (generate in DT &rarr; Access Tokens)</li>
-        <li>Set <code>accessTokenCredId</code> to the credential ID of your <code>slack-cpl-access-token</code> entry (e.g. <code>CREDENTIALS_VAULT-XXXXXXXXXXXXXXXXX</code>)</li>
-        <li>Set <code>refreshTokenCredId</code> to the credential ID of your <code>slack-cpl-refresh-token</code> entry</li>
-        <li>In your daily token rotation flow, add an HTTP action at the end that POSTs to this flow&rsquo;s URL with <code>&#123;"access_token": "...", "refresh_token": "..."&#125;</code></li>
-      </ol>
     </div>
   </div>
 
@@ -433,18 +649,33 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
     </div>
   </div>
 
-  <div class="card" id="sendNowCard" class="hidden">
-    <div class="dl-box" style="background:#f0fdf4;border-color:#86efac">
-      <div class="icon">&#9889;</div>
-      <button class="btn btn-green" style="font-size:15px;padding:14px 32px" onclick="sendReportNow()">&#9889; Send Report Now</button>
-      <p style="font-size:12px;color:#64748b;margin-top:10px">Calls the shared flow directly &mdash; your report will arrive by email within minutes. No import needed.</p>
-      <div id="sendStatus" style="margin-top:12px;font-size:13px;font-weight:600"></div>
+  <div class="card" id="sendNowCard" style="display:none">
+    <h2>&#9889; Report Actions</h2>
+    <p class="sub">Fetch the latest list data directly from Slack. Render it here, or trigger the PA flow to send it as an email.</p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn btn-green" style="font-size:14px;padding:11px 28px" onclick="sendReportNow(this)">&#9889; Generate Report</button>
+      <button class="btn btn-primary" style="font-size:14px;padding:11px 28px" id="sendViapaBtn" onclick="sendViaPa(this)">&#9993; Send via PA</button>
+      <div id="sendStatus" style="font-size:13px;font-weight:600;color:#6366f1"></div>
+    </div>
+    <div id="paStatus" style="font-size:13px;font-weight:600;margin-bottom:8px;display:none"></div>
+    <!-- inline report preview rendered here -->
+    <div id="reportPreview" style="display:none">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+        <strong style="font-size:14px;color:#1a1a2e" id="reportPreviewTitle"></strong>
+        <button class="btn btn-secondary" style="font-size:12px;padding:6px 12px" onclick="copyReportHtml()">&#128203; Copy HTML</button>
+        <button class="btn btn-secondary" style="font-size:12px;padding:6px 12px" onclick="downloadReportHtml()">&#8595; Download HTML</button>
+      </div>
+      <div id="reportPreviewBody" style="border:1px solid #e2e8f0;border-radius:8px;overflow:auto;max-height:520px;background:#fff"></div>
     </div>
   </div>
   <div class="card">
+    <div style="display:inline-flex;align-items:center;gap:8px;background:#fef9c3;border:1px solid #fde047;border-radius:6px;padding:7px 12px;margin-bottom:14px;font-size:12px;color:#854d0e">
+      <span>&#128161;</span>
+      <span><strong>Optional</strong> — the PA flow is only needed if you want automated email delivery. The two things that <em>must</em> be in place for the weekly automation to run are: <strong>(1) the seeded <code>cpl.slack.token</code> bizevent</strong> and <strong>(2) the downloaded DT Workflow</strong>. This zip is only needed if you want Power Automate to send the email report.</span>
+    </div>
     <div class="dl-box">
       <div class="icon">&#128230;</div>
-      <button class="btn btn-green" style="font-size:15px;padding:14px 32px" onclick="downloadFlow()">&#8595; Download PA Package (.zip)</button>
+      <button class="btn btn-secondary" style="font-size:15px;padding:14px 32px" onclick="downloadFlow()">&#8595; Download PA Package (.zip) <span style="font-size:11px;font-weight:400;margin-left:4px">(optional)</span></button>
       <p style="font-size:12px;color:#64748b;margin-top:10px">Import via Power Automate &rarr; My Flows &rarr; <strong>Import</strong> &rarr; <strong>Import Package (Legacy)</strong> &rarr; upload the .zip</p>
     </div>
     <div class="steps-guide">
@@ -465,9 +696,12 @@ label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4
   </div>
 </div>
 
-</div>
+</div><!-- end slackSteps -->
+
+</div><!-- end wrap -->
 
 <script>
+var appMode = ''; // 'slack' or 'onenote'
 var slackToken = '';
 var slackRefreshToken = '';
 var slackUid = '';
@@ -478,6 +712,282 @@ var userMaps = {};   // { slackUserId: displayName }
 var detectedUserIds = {}; // { slackUserId: { id, samples: [] } }
 var selectedListId = '';
 var selectedListName = '';
+
+// ---- MODE PICKER ----
+function pickMode(mode) {
+  var prevMode = appMode;
+  appMode = mode;
+  document.getElementById('modePicker').style.display = mode ? 'none' : '';
+  document.getElementById('stepOnenote').style.display = mode === 'onenote' ? '' : 'none';
+  document.getElementById('slackOverviewCard').style.display = mode === 'slack' ? '' : 'none';
+  document.getElementById('slackSteps').style.display = mode === 'slack' ? '' : 'none';
+  document.getElementById('stepsBar').style.display = mode === 'slack' ? '' : 'none';
+  if (mode === 'slack') {
+    document.getElementById('mainTitle').textContent = 'Slack List → Power Automate Configurator';
+    document.getElementById('mainSubtitle').textContent = 'Connect once · pick your list · download a ready-to-import flow JSON';
+    // make sure step divs are visible (IIFE hid them via style.display)
+    ['step1','step2','step3','step4','step5'].forEach(function(id) {
+      var el = document.getElementById(id); if (el) el.style.display = '';
+    });
+    if (prevMode !== 'slack') goStep(1); // only reset to step 1 on first entry, not on OAuth return
+  } else if (mode === 'onenote') {
+    document.getElementById('mainTitle').textContent = 'OneNote → Email Report Configurator';
+    document.getElementById('mainSubtitle').textContent = 'Generate a Power Automate flow that emails your OneNote report on a schedule';
+  } else {
+    document.getElementById('mainTitle').textContent = 'CPL Report Automation Configurator';
+    document.getElementById('mainSubtitle').textContent = 'Choose your report source to get started';
+  }
+}
+
+// ---- ONENOTE FLOW GENERATOR ----
+function makeOneNoteFlowDef(email, subject, day, time, webhookUrl) {
+  var dayMap = { Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5 };
+  var hour = parseInt((time||'09:00').split(':')[0], 10);
+  var actions = {
+    "Get_page_content": {
+      "runAfter": {},
+      "type": "OpenApiConnection",
+      "inputs": {
+        "parameters": {
+          "notebookKey": "REPLACE_WITH_YOUR_NOTEBOOK",
+          "sectionId": "REPLACE_WITH_SECTION_ID",
+          "pageId": "REPLACE_WITH_PAGE_ID"
+        },
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_onenote",
+          "connectionName": "shared_onenote",
+          "operationId": "GetPageContent"
+        },
+        "authentication": "@parameters('$authentication')"
+      }
+    },
+    "Send_an_email_(V2)": {
+      "runAfter": { "Get_page_content": ["Succeeded"] },
+      "type": "OpenApiConnection",
+      "inputs": {
+        "parameters": {
+          "emailMessage/To": email,
+          "emailMessage/Subject": (subject || "CPL Weekly Report") + " — @{formatDateTime(utcNow(), 'MMMM dd, yyyy')}",
+          "emailMessage/Body": "<p>@{body('Get_page_content')}</p>",
+          "emailMessage/Importance": "Normal"
+        },
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+          "connectionName": "shared_office365",
+          "operationId": "SendEmailV2"
+        },
+        "authentication": "@parameters('$authentication')"
+      }
+    }
+  };
+  if (webhookUrl) {
+    actions["Trigger_PA_Webhook"] = {
+      "runAfter": { "Get_page_content": ["Succeeded"] },
+      "type": "Http",
+      "inputs": {
+        "uri": webhookUrl,
+        "method": "POST",
+        "headers": { "Content-Type": "application/json" },
+        "body": { "content": "@{body('Get_page_content')}", "subject": (subject || "CPL Weekly Report"), "sent_at": "@{utcNow()}" }
+      }
+    };
+  }
+  return {
+    "properties": {
+      "displayName": "CPL OneNote Weekly Report",
+      "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "parameters": { "$authentication": { "defaultValue": {}, "type": "SecureObject" } },
+        "triggers": {
+          "Recurrence": {
+            "recurrence": {
+              "interval": 1, "frequency": "Week",
+              "timeZone": "Eastern Standard Time",
+              "schedule": { "weekDays": [day || "Monday"], "hours": [String(hour)] }
+            },
+            "type": "Recurrence"
+          }
+        },
+        "actions": actions
+      }
+    }
+  };
+}
+
+function makeEmailStoreFlowDef(keyword, spSite, spPath) {
+  var kw = keyword || 'CPL Report';
+  var site = spSite || 'https://dynatrace.sharepoint.com/sites/ACE_Services/CPL';
+  var path = spPath || '/FFP452024_HCA  Information Technology  Services Inc/Deliverables/Weekly Activity Report';
+  return {
+    "properties": {
+      "displayName": "Email → SharePoint CPL Store",
+      "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "parameters": { "$authentication": { "defaultValue": {}, "type": "SecureObject" } },
+        "triggers": {
+          "When_a_new_email_arrives_(V3)": {
+            "splitOn": "@triggerOutputs()?['body/value']",
+            "type": "OpenApiConnectionNotification",
+            "inputs": {
+              "parameters": {
+                "includeAttachments": true,
+                "subjectFilter": kw,
+                "fetchOnlyWithAttachment": false,
+                "folderPath": "Inbox"
+              },
+              "host": {
+                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365",
+                "connectionName": "shared_office365",
+                "operationId": "OnNewEmailV3"
+              },
+              "authentication": "@parameters('$authentication')"
+            }
+          }
+        },
+        "actions": {
+          "Condition": {
+            "runAfter": {},
+            "type": "If",
+            "expression": { "and": [{ "contains": ["@triggerOutputs()?['body/subject']", kw] }] },
+            "actions": {
+              "Condition_2": {
+                "type": "If",
+                "expression": { "and": [{ "equals": ["@triggerOutputs()?['body/hasAttachments']", true] }] },
+                "actions": {
+                  "For_each_1": {
+                    "foreach": "@triggerOutputs()?['body/attachments']",
+                    "type": "Foreach",
+                    "actions": {
+                      "Get_Attachment_(V2)": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "parameters": { "messageId": "@triggerOutputs()?['body/id']", "attachmentId": "@item()?['id']" },
+                          "host": { "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365", "connectionName": "shared_office365", "operationId": "GetAttachment_V2" },
+                          "authentication": "@parameters('$authentication')"
+                        }
+                      },
+                      "Create_file": {
+                        "runAfter": { "Get_Attachment_(V2)": ["Succeeded"] },
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "parameters": {
+                            "dataset": site, "folderPath": path,
+                            "name": "Weekly Report - @{outputs('Get_Attachment_(V2)')?['body/name']}",
+                            "body": "@item()?['contentBytes']"
+                          },
+                          "host": { "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline", "connectionName": "shared_sharepointonline", "operationId": "CreateFile" },
+                          "authentication": "@parameters('$authentication')"
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "actions": {
+                    "Create_file_1": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "parameters": {
+                          "dataset": site, "folderPath": path,
+                          "name": "@{triggerOutputs()?['body/subject']}_@{formatDateTime(utcNow(),'yyyyMMdd_HHmmss')}.html",
+                          "body": "@triggerOutputs()?['body/body']"
+                        },
+                        "host": { "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline", "connectionName": "shared_sharepointonline", "operationId": "CreateFile" },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": { "actions": {} }
+          }
+        }
+      }
+    }
+  };
+}
+
+function buildPAZip(flowGuid, displayName, definition, apisMap, connectionsMap) {
+  var zip = new JSZip();
+  var topManifest = {
+    "schema": "1.0",
+    "details": { "displayName": displayName, "description": "", "createdTime": new Date().toISOString(), "packageTelemetryId": flowGuid, "creator": "N/A", "sourceEnvironment": "" },
+    "resources": {}
+  };
+  topManifest.resources[flowGuid] = {
+    "type": "Microsoft.Flow/flows", "suggestedCreationType": "New", "creationType": "New",
+    "details": { "displayName": displayName }, "configurableBy": "User", "hierarchy": "Root", "dependsOn": []
+  };
+  Object.keys(apisMap || {}).forEach(function(k) { topManifest.resources[k] = apisMap[k]; topManifest.resources[flowGuid].dependsOn.push(k); });
+  zip.file('manifest.json', JSON.stringify(topManifest, null, 2));
+  zip.file('Microsoft.Flow/flows/manifest.json', JSON.stringify({ "packageSchemaVersion": "1.0", "flowAssets": { "assetPaths": [flowGuid] } }, null, 2));
+  zip.file('Microsoft.Flow/flows/' + flowGuid + '/definition.json', JSON.stringify(definition, null, 2));
+  zip.file('Microsoft.Flow/flows/' + flowGuid + '/apisMap.json', JSON.stringify(apisMap || {}, null, 2));
+  zip.file('Microsoft.Flow/flows/' + flowGuid + '/connectionsMap.json', JSON.stringify(connectionsMap || {}, null, 2));
+  return zip;
+}
+
+function downloadOneNoteFlow() {
+  var email = document.getElementById('onEmail').value.trim();
+  var subject = document.getElementById('onSubject').value.trim() || 'CPL Weekly Report';
+  var day = document.getElementById('onDay').value;
+  var time = document.getElementById('onTime').value;
+  var webhook = document.getElementById('onWebhook').value.trim();
+  if (!email) { alert('Enter a recipient email address.'); return; }
+  var statusEl = document.getElementById('onDownloadStatus');
+  statusEl.textContent = 'Building…';
+
+  var guid = 'cpl-onenote-' + Date.now();
+  var definition = makeOneNoteFlowDef(email, subject, day, time, webhook);
+  var apisMap = {
+    "shared_onenote_api": { "id": "/providers/Microsoft.PowerApps/apis/shared_onenote", "name": "shared_onenote", "type": "Microsoft.PowerApps/apis", "suggestedCreationType": "Existing", "details": { "displayName": "OneNote", "iconUri": "https://static.powerapps.com/resource/ppcr/releases/1.0.0/onenote/icon.png" }, "configurableBy": "System", "hierarchy": "Child", "dependsOn": [] },
+    "shared_office365_api": { "id": "/providers/Microsoft.PowerApps/apis/shared_office365", "name": "shared_office365", "type": "Microsoft.PowerApps/apis", "suggestedCreationType": "Existing", "details": { "displayName": "Office 365 Outlook", "iconUri": "https://static.powerapps.com/resource/ppcr/releases/1.0.0/office365/icon.png" }, "configurableBy": "System", "hierarchy": "Child", "dependsOn": [] }
+  };
+  var connectionsMap = {
+    "shared_onenote": { "id": "shared_onenote", "suggestedCreationType": "Existing", "creationType": "Existing", "details": { "displayName": "OneNote" }, "configurableBy": "User", "hierarchy": "Child", "dependsOn": ["shared_onenote_api"] },
+    "shared_office365": { "id": "shared_office365", "suggestedCreationType": "Existing", "creationType": "Existing", "details": { "displayName": email }, "configurableBy": "User", "hierarchy": "Child", "dependsOn": ["shared_office365_api"] }
+  };
+
+  buildPAZip(guid, 'CPL OneNote Weekly Report', definition, apisMap, connectionsMap)
+    .generateAsync({ type: 'blob' }).then(function(blob) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'CPL_OneNote_Weekly_Report.zip';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      statusEl.style.color = '#059669'; statusEl.textContent = '✓ Downloaded!';
+    });
+}
+
+function downloadEmailStoreFlow() {
+  var keyword = document.getElementById('onStoreKeyword').value.trim() || 'CPL Report';
+  var site = document.getElementById('onStoreSite').value.trim();
+  var path = document.getElementById('onStorePath').value.trim();
+  var statusEl = document.getElementById('onStoreStatus');
+  statusEl.style.color = '#6366f1'; statusEl.textContent = 'Building…';
+
+  var guid = 'cpl-email-store-' + Date.now();
+  var definition = makeEmailStoreFlowDef(keyword, site, path);
+  var apisMap = {
+    "shared_office365_api": { "id": "/providers/Microsoft.PowerApps/apis/shared_office365", "name": "shared_office365", "type": "Microsoft.PowerApps/apis", "suggestedCreationType": "Existing", "details": { "displayName": "Office 365 Outlook" }, "configurableBy": "System", "hierarchy": "Child", "dependsOn": [] },
+    "shared_sharepointonline_api": { "id": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline", "name": "shared_sharepointonline", "type": "Microsoft.PowerApps/apis", "suggestedCreationType": "Existing", "details": { "displayName": "SharePoint" }, "configurableBy": "System", "hierarchy": "Child", "dependsOn": [] }
+  };
+  var connectionsMap = {
+    "shared_office365": { "id": "shared_office365", "suggestedCreationType": "Existing", "creationType": "Existing", "details": { "displayName": "Office 365" }, "configurableBy": "User", "hierarchy": "Child", "dependsOn": ["shared_office365_api"] },
+    "shared_sharepointonline": { "id": "shared_sharepointonline", "suggestedCreationType": "Existing", "creationType": "Existing", "details": { "displayName": "SharePoint" }, "configurableBy": "User", "hierarchy": "Child", "dependsOn": ["shared_sharepointonline_api"] }
+  };
+
+  buildPAZip(guid, 'Email → SharePoint CPL Store', definition, apisMap, connectionsMap)
+    .generateAsync({ type: 'blob' }).then(function(blob) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'CPL_Email_to_SharePoint_Store.zip';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      statusEl.style.color = '#059669'; statusEl.textContent = '✓ Downloaded!';
+    });
+}
 
 // Friendly name overrides for known status option IDs
 var OPTION_NAME_MAP = {
@@ -530,6 +1040,7 @@ window.addEventListener('load', function() {
     slackUid = params.get('uid') || 'you';
     history.replaceState(null, '', location.pathname);
     document.getElementById('connectedUser').textContent = slackUid;
+    pickMode('slack');  // ensure Slack UI is visible before navigating steps
     goStep(2);
   }
 });
@@ -543,10 +1054,10 @@ function startAuth() {
 
 function fetchAllLists() {
   setFetchUI(true);
-  slackCall('lists.list', {}).then(function(data) {
+  slackCall('files.list', { types: 'slack_lists', count: 100 }).then(function(data) {
     if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
-    var lists = data.lists || [];
-    if (!lists.length) { showFetchErr('No lists found for your account.'); return; }
+    var lists = data.files || [];
+    if (!lists.length) { showFetchErr('No lists found for your account. Try entering a list ID directly instead.'); return; }
     renderListPicker(lists);
     document.getElementById('listPickerWrap').className = '';
   }).catch(function(e) { showFetchErr(e.message); })
@@ -592,7 +1103,7 @@ function loadListItems(listId) {
   setFetchUI(true);
   // Reset all mapping state for the new list
   optionMaps = {}; userMaps = {}; detectedUserIds = {};
-  slackCall('lists.items.list', { list_id: listId }).then(function(data) {
+  slackCall('slackLists.items.list', { list_id: listId }).then(function(data) {
     if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
     parseItems(data.items || []);
     if (!document.getElementById('cfgTitle').value) {
@@ -893,6 +1404,9 @@ function getCfg() {
     spSite: document.getElementById('cfgSpSite').value.trim(),
     spPath: document.getElementById('cfgSpPath').value.trim() || '/Weekly Reports',
     dtUrl: document.getElementById('cfgDtUrl').value.trim(),
+    dtApiToken: document.getElementById('cfgDtApiToken').value.trim(),
+    netlifyUrl: (document.getElementById('cfgNetlifyUrl').value.trim() || window.location.origin).replace(/\/$/, ''),
+    securityContext: document.getElementById('cfgSecurityContext').value.trim(),
     webhook: document.getElementById('cfgWebhook').value.trim()
   };
 }
@@ -942,35 +1456,237 @@ function copyPayload() {
   }
 }
 
-function sendReportNow() {
+// --- In-browser report generation (no PA needed) ---
+
+function getItemFieldVal(item, fieldId, role) {
+  if (!item || !item.fields) return '';
+  var f = null;
+  for (var i = 0; i < item.fields.length; i++) {
+    if ((item.fields[i].key || item.fields[i].id) === fieldId) { f = item.fields[i]; break; }
+  }
+  if (!f) return '';
+  if (role === 'status') {
+    // option ID → mapped label
+    var optId = f.value || '';
+    return optionMaps[optId] || OPTION_NAME_MAP[optId] || f.label || f.text || optId;
+  }
+  var val = (f.text && String(f.text).trim()) ? String(f.text).trim() : (f.value ? String(f.value).trim() : '');
+  if (role === 'owner') {
+    // replace any slack user IDs with mapped names
+    Object.keys(userMaps).forEach(function(uid) {
+      if (userMaps[uid]) val = val.replace(new RegExp(uid, 'g'), userMaps[uid]);
+    });
+  }
+  return val;
+}
+
+function buildReportHtml(items, cfg) {
+  var tf=null, sf=null, nf=null, of_=null, pf=null, df=null, notesF=null;
+  detectedFields.forEach(function(f) {
+    var r = fieldRoles[f.id];
+    if (r==='title') tf=f; else if (r==='status') sf=f; else if (r==='next_steps') nf=f;
+    else if (r==='owner') of_=f; else if (r==='priority') pf=f; else if (r==='due_date') df=f;
+    else if (r==='notes') notesF=f;
+  });
+
+  // find closed option ID
+  var closedOptId = null;
+  Object.keys(optionMaps).forEach(function(k) { if ((optionMaps[k]||'').toLowerCase()==='closed') closedOptId=k; });
+  if (!closedOptId) Object.keys(OPTION_NAME_MAP).forEach(function(k) { if (OPTION_NAME_MAP[k]==='Closed') closedOptId=k; });
+
+  var statusColors = { 'In Progress':'#dbeafe:#1e40af', 'Open':'#dcfce7:#166534', 'On-Hold':'#fef9c3:#854d0e', 'Closed':'#f1f5f9:#64748b' };
+
+  var now = new Date();
+  var dateStr = now.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  // Build header columns
+  var cols = [];
+  if (tf) cols.push('Action Item');
+  if (sf) cols.push('Status');
+  if (of_) cols.push('Owner');
+  if (pf) cols.push('Priority');
+  if (df) cols.push('Due Date');
+  if (nf) cols.push('Next Steps');
+  if (notesF) cols.push('Notes');
+
+  var headerCells = cols.map(function(c) {
+    return '<th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#475569;background:#f8fafc;border-bottom:2px solid #e2e8f0">' + c + '</th>';
+  }).join('');
+
+  var rows = '';
+  var activeCount = 0;
+  items.forEach(function(item) {
+    // skip closed
+    if (sf && closedOptId) {
+      var sField = null;
+      for (var i = 0; i < (item.fields||[]).length; i++) {
+        if ((item.fields[i].key||item.fields[i].id)===sf.id) { sField=item.fields[i]; break; }
+      }
+      if (sField && sField.value === closedOptId) return;
+    }
+    activeCount++;
+    var cells = [];
+    if (tf) cells.push('<td style="padding:9px 14px;border-bottom:1px solid #f1f5f9;font-size:13px;font-weight:600;color:#1a1a2e">' + (getItemFieldVal(item, tf.id, 'title') || '—') + '</td>');
+    if (sf) {
+      var stLabel = getItemFieldVal(item, sf.id, 'status');
+      var col = statusColors[stLabel] || '#e2e8f0:#475569';
+      var parts = col.split(':');
+      cells.push('<td style="padding:9px 14px;border-bottom:1px solid #f1f5f9"><span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:' + parts[0] + ';color:' + parts[1] + '">' + (stLabel||'—') + '</span></td>');
+    }
+    if (of_) cells.push('<td style="padding:9px 14px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#374151">' + (getItemFieldVal(item, of_.id, 'owner') || '—') + '</td>');
+    if (pf) cells.push('<td style="padding:9px 14px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#374151">' + (getItemFieldVal(item, pf.id, 'priority') || '—') + '</td>');
+    if (df) cells.push('<td style="padding:9px 14px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#374151">' + (getItemFieldVal(item, df.id, 'due_date') || '—') + '</td>');
+    if (nf) cells.push('<td style="padding:9px 14px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#555;max-width:280px">' + (getItemFieldVal(item, nf.id, 'next_steps') || '—') + '</td>');
+    if (notesF) cells.push('<td style="padding:9px 14px;border-bottom:1px solid #f1f5f9;font-size:12px;color:#94a3b8;max-width:240px">' + (getItemFieldVal(item, notesF.id, 'notes') || '') + '</td>');
+    rows += '<tr>' + cells.join('') + '</tr>';
+  });
+
+  if (!rows) rows = '<tr><td colspan="' + cols.length + '" style="padding:24px;text-align:center;color:#94a3b8;font-size:13px">No active items found.</td></tr>';
+
+  return '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;max-width:900px;padding:24px">'
+    + '<h2 style="margin:0 0 4px;color:#1a1a2e;font-size:20px">' + (cfg.title || selectedListName || 'Weekly Report') + '</h2>'
+    + '<p style="margin:0 0 20px;color:#64748b;font-size:13px">' + dateStr + ' &nbsp;·&nbsp; ' + activeCount + ' active item' + (activeCount!==1?'s':'') + '</p>'
+    + '<table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">'
+    + '<thead><tr>' + headerCells + '</tr></thead>'
+    + '<tbody>' + rows + '</tbody>'
+    + '</table>'
+    + '<p style="margin:16px 0 0;font-size:11px;color:#94a3b8">Generated by Slack List → Report Configurator</p>'
+    + '</div>';
+}
+
+var _lastReportHtml = '';
+var _lastReportTitle = '';
+
+function sendReportNow(btn) {
   var c = getCfg();
-  if (!c.webhook) { alert('Enter a Webhook URL in the Configure step.'); return; }
-  if (!c.email)   { alert('Enter a recipient email address.'); return; }
-  var payload = buildPayload();
-  var btn = event.target;
+  if (!selectedListId) { alert('No list selected — go back to Step 2.'); return; }
   var statusEl = document.getElementById('sendStatus');
+  var preview = document.getElementById('reportPreview');
   btn.disabled = true;
   statusEl.style.color = '#6366f1';
-  statusEl.textContent = 'Sending…';
+  statusEl.textContent = 'Fetching fresh token…';
+  preview.style.display = 'none';
 
-  fetch(c.webhook, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  }).then(function(r) {
+  // Step 1: rotate token to get fresh access token
+  var netlifyBase = (c.netlifyUrl || window.location.origin).replace(/\/$/, '');
+  var rotateUrl = netlifyBase + '/.netlify/functions/slack-rotate';
+
+  var tokenPromise;
+  if (slackRefreshToken) {
+    tokenPromise = fetch(rotateUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: slackRefreshToken })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (d.access_token) {
+        slackToken = d.access_token;
+        if (d.refresh_token) slackRefreshToken = d.refresh_token;
+        return d.access_token;
+      }
+      // fall back to existing token
+      return slackToken;
+    });
+  } else {
+    tokenPromise = Promise.resolve(slackToken);
+  }
+
+  tokenPromise.then(function(accessToken) {
+    statusEl.textContent = 'Fetching list items…';
+    return fetch(netlifyBase + '/.netlify/functions/slack-proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method: 'slackLists.items.list', token: accessToken, params: { list_id: selectedListId } })
+    }).then(function(r) { return r.json(); });
+  }).then(function(data) {
     btn.disabled = false;
-    if (r.ok || r.status === 202) {
-      statusEl.style.color = '#059669';
-      statusEl.textContent = '✓ Request accepted — your report will arrive by email shortly.';
-    } else {
-      statusEl.style.color = '#dc2626';
-      statusEl.textContent = '✗ Error ' + r.status + '. Check the Webhook URL and try again.';
-    }
+    if (!data.ok) { statusEl.style.color='#dc2626'; statusEl.textContent='✗ Slack error: ' + (data.error||'unknown'); return; }
+    var items = (data.items || data.listItems || []);
+    _lastReportTitle = c.title || selectedListName || 'Weekly Report';
+    _lastReportHtml = buildReportHtml(items, c);
+    // render preview
+    document.getElementById('reportPreviewTitle').textContent = _lastReportTitle + ' — ' + items.length + ' items fetched';
+    document.getElementById('reportPreviewBody').innerHTML = _lastReportHtml;
+    preview.style.display = '';
+    statusEl.style.color = '#059669';
+    statusEl.textContent = '✓ Report generated!';
   }).catch(function(err) {
     btn.disabled = false;
     statusEl.style.color = '#dc2626';
-    statusEl.textContent = '✗ Could not reach the webhook: ' + err.message;
+    statusEl.textContent = '✗ ' + err.message;
   });
+}
+
+function sendViaPa(btn) {
+  var c = getCfg();
+  var paStatusEl = document.getElementById('paStatus');
+  if (!c.webhook) {
+    paStatusEl.style.display = '';
+    paStatusEl.style.color = '#dc2626';
+    paStatusEl.textContent = '✗ No Webhook URL set — add it in Step 4 (Configure).';
+    return;
+  }
+  if (!selectedListId) { alert('No list selected — go back to Step 2.'); return; }
+  btn.disabled = true;
+  paStatusEl.style.display = '';
+  paStatusEl.style.color = '#6366f1';
+  paStatusEl.textContent = 'Getting fresh token…';
+
+  var netlifyBase = (c.netlifyUrl || window.location.origin).replace(/\/$/, '');
+
+  // Rotate token first to get a fresh access token
+  var tokenPromise;
+  if (slackRefreshToken) {
+    tokenPromise = fetch(netlifyBase + '/.netlify/functions/slack-rotate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: slackRefreshToken })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (d.access_token) { slackToken = d.access_token; if (d.refresh_token) slackRefreshToken = d.refresh_token; }
+      return slackToken;
+    });
+  } else {
+    tokenPromise = Promise.resolve(slackToken);
+  }
+
+  tokenPromise.then(function(accessToken) {
+    paStatusEl.textContent = 'Triggering PA flow…';
+    var payload = buildPayload();
+    payload.access_token = accessToken;
+    return fetch(c.webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  }).then(function(r) {
+    btn.disabled = false;
+    if (r.ok || r.status === 202) {
+      paStatusEl.style.color = '#059669';
+      paStatusEl.textContent = '✓ PA flow triggered — your report will arrive by email shortly.';
+    } else {
+      paStatusEl.style.color = '#dc2626';
+      paStatusEl.textContent = '✗ PA returned ' + r.status + '. Check the Webhook URL.';
+    }
+  }).catch(function(err) {
+    btn.disabled = false;
+    paStatusEl.style.color = '#dc2626';
+    paStatusEl.textContent = '✗ ' + err.message;
+  });
+}
+
+function copyReportHtml() {
+  navigator.clipboard.writeText(_lastReportHtml).then(function() {
+    var btn = event.target; var orig = btn.textContent;
+    btn.textContent = 'Copied!'; setTimeout(function(){ btn.textContent = orig; }, 2000);
+  });
+}
+
+function downloadReportHtml() {
+  var full = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + _lastReportTitle + '</title></head><body>' + _lastReportHtml + '</body></html>';
+  var blob = new Blob([full], { type: 'text/html' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (_lastReportTitle || 'report').replace(/[^a-zA-Z0-9_-]/g,'_') + '.html';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
 }
 
 function xp(fieldId, type) {
@@ -1078,7 +1794,7 @@ function downloadFlow() {
     },
     "STEP_2_HTTP_Fetch_List": {
       type: "Http", runAfter: { "STEP_1_Token_Rotation_Placeholder": ["Succeeded"] },
-      inputs: { method: "POST", uri: "https://slack.com/api/lists.items.list",
+      inputs: { method: "POST", uri: "https://slack.com/api/slackLists.items.list",
         headers: { "Authorization": "Bearer YOUR_XOXP_TOKEN_HERE", "Content-Type": "application/json; charset=utf-8" },
         body: { list_id: selectedListId } }
     },
@@ -1323,7 +2039,7 @@ function generateFullBizEventScript(opts) {
     "",
     "export default async function () {",
     "  const ex = await execution();",
-    "  const res = await ex.result('http_request_1');",
+    "  const res = await ex.result('fetch_list_items');",
     "  const raw = typeof res?.body === 'string' ? JSON.parse(res.body) : (res?.body ?? res);",
     "  const items = raw?.items ?? [];",
     "",
@@ -1514,21 +2230,35 @@ function downloadDTWorkflow() {
     title: c.title + ' — Weekly Workflow',
     description: 'Auto-generated by the Slack List → PA Configurator. Schema v4. Sends the weekly CPL email via Power Automate, then ingests cpl.item + cpl.snapshot + cpl.summary bizevents into Dynatrace for the CPL Dashboard.',
     tasks: {
-      http_request_1: {
-        name: 'http_request_1',
-        action: 'dynatrace.automations:http-function',
-        description: 'Fetch current Slack List items',
+      rotate_token: {
+        name: 'rotate_token',
+        action: 'dynatrace.automations:run-javascript',
+        description: 'Read latest cpl.slack.token bizevent, exchange refresh token for new access token via Slack oauth.v2.access, store new refresh token as bizevent.',
         active: true,
         input: {
-          method: 'POST',
-          url: 'https://slack.com/api/lists.items.list',
-          headers: { 'Content-Type': 'application/json' },
-          authentication: { type: 'CREDENTIALS_VAULT', tokenSecretId: 'SLACK_CPL_ACCESS_TOKEN_ID' },
-          payload: JSON.stringify({ list_id: selectedListId })
+          script: generateRotateTokenScript(c.netlifyUrl, c.securityContext)
         },
         position: { x: 0, y: 1 },
         predecessors: [],
         conditions: { states: {}, custom: '' }
+      },
+      fetch_list_items: {
+        name: 'fetch_list_items',
+        action: 'dynatrace.automations:http-function',
+        description: 'Fetch current Slack List items using access token from rotate_token',
+        active: true,
+        input: {
+          method: 'POST',
+          url: 'https://slack.com/api/slackLists.items.list',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': '{{ "Bearer " + result("rotate_token").access_token }}'
+          },
+          payload: JSON.stringify({ list_id: selectedListId })
+        },
+        position: { x: 0, y: 2 },
+        predecessors: ['rotate_token'],
+        conditions: { states: { rotate_token: 'SUCCESS' }, custom: '' }
       },
       trigger_pa_report: {
         name: 'trigger_pa_report',
@@ -1541,9 +2271,9 @@ function downloadDTWorkflow() {
           headers: { 'Content-Type': 'application/json' },
           payload: JSON.stringify(payload)
         },
-        position: { x: 2, y: 1 },
-        predecessors: [],
-        conditions: { states: {}, custom: '' }
+        position: { x: 2, y: 2 },
+        predecessors: ['fetch_list_items'],
+        conditions: { states: { fetch_list_items: 'SUCCESS' }, custom: '' }
       },
       bizevent_ingest: {
         name: 'bizevent_ingest',
@@ -1553,23 +2283,21 @@ function downloadDTWorkflow() {
         input: {
           script: generateFullBizEventScript({ colsMap: colsMap, statusMap: statusMap })
         },
-        position: { x: 0, y: 2 },
-        predecessors: ['http_request_1'],
-        conditions: { states: { http_request_1: 'SUCCESS' }, custom: '' }
+        position: { x: 0, y: 3 },
+        predecessors: ['fetch_list_items'],
+        conditions: { states: { fetch_list_items: 'SUCCESS' }, custom: '' }
       }
     },
     trigger: {
       schedule: {
         rule: null,
-        triggerType: 'FIXED',
+        triggerType: 'CRON',
         isActive: false,
         isFaulty: false,
         nextExecution: null,
         filterParameters: {
           earliestStart: today,
           earliestStartTime: c.time + ':00',
-          fixedOffset: '0',
-          intervalMinutes: null,
           cronExpression: cronExpr,
           timezone: 'US/Eastern',
           workdays: 'ALL'
@@ -1593,6 +2321,162 @@ function downloadDTWorkflow() {
   URL.revokeObjectURL(a.href);
 }
 
+function buildSeedPayload(c) {
+  var ev = {
+    'event.type': 'cpl.slack.token',
+    'slack.refresh_token': slackRefreshToken || 'REPLACE_WITH_REFRESH_TOKEN',
+    'stored_at': new Date().toISOString(),
+    'stored_by': 'configurator'
+  };
+  if (c.securityContext) ev['dt.security_context'] = c.securityContext;
+  return [ev];
+}
+
+var _seedTab = 'curl';
+
+function switchSeedTab(tab) {
+  _seedTab = tab;
+  var curlBtn = document.getElementById('seedTabCurl');
+  var psBtn = document.getElementById('seedTabPs');
+  if (curlBtn && psBtn) {
+    curlBtn.style.background = tab === 'curl' ? '#1e293b' : '#0f172a';
+    curlBtn.style.color = tab === 'curl' ? '#94a3b8' : '#64748b';
+    psBtn.style.background = tab === 'ps' ? '#1e293b' : '#0f172a';
+    psBtn.style.color = tab === 'ps' ? '#94a3b8' : '#64748b';
+  }
+  renderSeedCurl();
+}
+
+function renderSeedCurl() {
+  var c = getCfg();
+  var base = (c.dtUrl || 'https://YOUR_ENV.live.dynatrace.com').replace(/\/$/, '');
+  var token = c.dtApiToken || 'YOUR_DT_API_TOKEN';
+  var payload = buildSeedPayload(c);
+  var payloadJson = JSON.stringify(payload, null, 2);
+  var cmd;
+  if (_seedTab === 'ps') {
+    cmd = '$body = \'' + payloadJson.replace(/'/g, "''") + "'\n" +
+      'Invoke-RestMethod `\n' +
+      '  -Method POST `\n' +
+      '  -Uri "' + base + '/api/v2/bizevents/ingest" `\n' +
+      '  -Headers @{ "Authorization" = "Api-Token ' + token + '"; "Content-Type" = "application/json" } `\n' +
+      '  -Body $body';
+  } else {
+    cmd = 'curl -s -X POST \\\n' +
+      '  "' + base + '/api/v2/bizevents/ingest" \\\n' +
+      '  -H "Content-Type: application/json" \\\n' +
+      '  -H "Authorization: Api-Token ' + token + '" \\\n' +
+      '  -d \'' + payloadJson.replace(/'/g, "'\\''") + "'";
+  }
+  var pre = document.getElementById('seedCurlPre');
+  if (pre) pre.textContent = cmd;
+}
+
+function copySeedCurl() {
+  var pre = document.getElementById('seedCurlPre');
+  var btn = document.getElementById('copySeedCurlBtn');
+  if (!pre || !btn) return;
+  navigator.clipboard.writeText(pre.textContent).then(function() {
+    btn.textContent = 'Copied!'; btn.className = 'copy-btn copied';
+    setTimeout(function() { btn.textContent = 'Copy'; btn.className = 'copy-btn'; }, 2000);
+  });
+}
+
+function seedTokenToDT() {
+  var c = getCfg();
+  var btn = document.getElementById('seedTokenBtn');
+  var status = document.getElementById('seedTokenStatus');
+  if (!slackRefreshToken) { status.textContent = '✗ No refresh token — re-connect Slack in Step 1 first.'; status.style.color='#991b1b'; return; }
+  if (!c.dtUrl) { status.textContent = '✗ Enter DT Environment URL in Step 4 first.'; status.style.color='#991b1b'; return; }
+  if (!c.dtApiToken) { status.textContent = '✗ Enter DT API Token in Step 4 first.'; status.style.color='#991b1b'; return; }
+
+  btn.disabled = true;
+  status.textContent = 'Seeding…';
+  status.style.color = '#6366f1';
+
+  var base = c.dtUrl.replace(/\/$/, '');
+  var payload = buildSeedPayload(c);
+
+  fetch(base + '/api/v2/bizevents/ingest', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Api-Token ' + c.dtApiToken
+    },
+    body: JSON.stringify(payload)
+  }).then(function(r) {
+    btn.disabled = false;
+    if (r.ok || r.status === 202) {
+      status.textContent = '✓ Token seeded! The workflow will auto-rotate it every run.';
+      status.style.color = '#059669';
+    } else {
+      return r.text().then(function(t) {
+        status.textContent = '✗ DT returned ' + r.status + ': ' + t.substring(0, 120);
+        status.style.color = '#991b1b';
+      });
+    }
+  }).catch(function(e) {
+    btn.disabled = false;
+    status.textContent = '✗ Request failed: ' + e.message + ' (check DT URL and CORS — may need to seed via curl)';
+    status.style.color = '#991b1b';
+  });
+}
+
+function generateRotateTokenScript(netlifyUrl, securityContext) {
+  var rotateUrl = (netlifyUrl || 'https://YOUR_NETLIFY_SITE.netlify.app') + '/.netlify/functions/slack-rotate';
+  return [
+    "import { queryExecutionClient } from '@dynatrace-sdk/client-query';",
+    "import { businessEventsIngestClient } from '@dynatrace-sdk/client-classic-environment-v2';",
+    "",
+    "export default async function() {",
+    "  // 1. Fetch latest refresh token from DT bizevents" + (securityContext ? " (security_context: " + securityContext + ")" : ""),
+    "  let qr;",
+    "  try {",
+    "    qr = await queryExecutionClient.queryExecute({",
+    "      body: {",
+    "        query: `fetch bizevents | filter event.type == \"cpl.slack.token\"" + (securityContext ? " | filter dt.security_context == \"" + securityContext + "\"" : "") + " | sort timestamp desc | limit 1 | fields slack.refresh_token`,",
+    "        requestTimeoutMilliseconds: 10000,",
+    "        maxResultRecords: 1",
+    "      }",
+    "    });",
+    "  } catch (e) {",
+    "    throw new Error('Query failed: ' + e.message);",
+    "  }",
+    "",
+    "  const records = qr?.result?.records ?? [];",
+    "  if (!records.length) throw new Error('No cpl.slack.token bizevent found — seed the initial token using the Configurator.');",
+    "  const refreshToken = records[0]['slack.refresh_token'];",
+    "  if (!refreshToken) throw new Error('cpl.slack.token bizevent exists but slack.refresh_token is empty — re-seed via the Configurator.');",
+    "",
+    "  // 2. Rotate via the Netlify proxy — client_id/secret stay server-side, never in this script",
+    "  const rotRes = await fetch('" + rotateUrl + "', {",
+    "    method: 'POST',",
+    "    headers: { 'Content-Type': 'application/json' },",
+    "    body: JSON.stringify({ refresh_token: refreshToken })",
+    "  });",
+    "  const rotData = await rotRes.json();",
+    "  if (!rotRes.ok) throw new Error('Token rotation failed: ' + (rotData.error ?? rotRes.status) + ' — re-seed your refresh token via the Configurator.');",
+    "",
+    "  const { access_token: newAccessToken, refresh_token: newRefreshToken } = rotData;",
+    "  if (!newAccessToken) throw new Error('No access_token returned from rotation endpoint.');",
+    "",
+    "  // 3. Store new refresh token as a bizevent (old one still works as fallback)",
+    "  if (newRefreshToken) {",
+    "    const tokenEvent = {",
+    "      'event.type': 'cpl.slack.token',",
+    "      'slack.refresh_token': newRefreshToken,",
+    "      'stored_at': new Date().toISOString(),",
+    "      'rotated_by': 'dt_workflow'",
+    "    };" + (securityContext ? "\n    tokenEvent['dt.security_context'] = '" + securityContext + "';" : ""),
+    "    await businessEventsIngestClient.ingest({ body: [tokenEvent] });",
+    "  }",
+    "",
+    "  return { access_token: newAccessToken };",
+    "}"
+  ].join('\n');
+}
+
+// --- old vault update flow kept here but no longer surfaced in UI ---
 function downloadVaultUpdateFlow() {
   // PA flow JSON that updates DT Credential Vault entries with fresh Slack tokens.
   // User imports this into Power Automate and calls it from their daily rotation flow.
@@ -1750,14 +2634,14 @@ function goStep(n) {
     renderSummary();
     renderPayload();
     var hasWebhook = !!document.getElementById('cfgWebhook').value.trim();
-    document.getElementById('sendNowCard').className = hasWebhook ? 'card' : 'card hidden';
+    document.getElementById('sendNowCard').style.display = '';
     document.getElementById('dtWorkflowCard').className = hasWebhook ? 'card' : 'card hidden';
-    document.getElementById('credVaultCard').style.display = hasWebhook ? '' : 'none';
-    document.getElementById('dtVaultFlowCard').style.display = hasWebhook ? '' : 'none';
-    // Populate token displays in credential vault card
+    document.getElementById('seedTokenCard').style.display = hasWebhook ? '' : 'none';
+    document.getElementById('tokenSecurityCard').style.display = hasWebhook ? '' : 'none';
+    // Populate refresh token display and curl command in seed card
     if (hasWebhook) {
-      document.getElementById('vaultAccessTokenDisplay').textContent = slackToken || '(not available — re-connect Slack)';
-      document.getElementById('vaultRefreshTokenDisplay').textContent = slackRefreshToken || '(not available — re-connect Slack)';
+      document.getElementById('seedRefreshTokenDisplay').textContent = slackRefreshToken || '(not available — re-connect Slack in Step 1)';
+      renderSeedCurl();
     }
     document.getElementById('sendStatus').textContent = '';
   }
@@ -1772,6 +2656,17 @@ function startOver() {
   detectedFields=[]; fieldRoles={}; optionMaps={}; selectedListId=''; selectedListName='';
   goStep(2);
 }
+
+// On initial page load, hide stepsBar and all Slack steps — show mode picker
+(function() {
+  document.getElementById('stepsBar').style.display = 'none';
+  document.getElementById('slackOverviewCard').style.display = 'none';
+  document.getElementById('slackSteps').style.display = 'none';
+  // hide all step divs that goStep manages
+  ['step1','step2','step3','step4','step5'].forEach(function(id) {
+    var el = document.getElementById(id); if (el) el.style.display = 'none';
+  });
+})();
 </script>
 </body>
 </html>

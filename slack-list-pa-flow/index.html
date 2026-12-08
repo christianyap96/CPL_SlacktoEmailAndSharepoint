@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slack List → Power Automate Configurator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f5f7;color:#1a1a2e;min-height:100vh}
+.header{background:linear-gradient(135deg,#1a1a2e,#312e81);color:#fff;padding:28px 32px 24px}
+.header h1{font-size:21px;font-weight:700;letter-spacing:-.3px}
+.header p{font-size:13px;color:#a5b4fc;margin-top:5px}
+.steps-bar{display:flex;background:#16213e;padding:0 24px;overflow-x:auto}
+.step-tab{padding:13px 18px;font-size:12px;font-weight:600;color:#64748b;white-space:nowrap;border-bottom:3px solid transparent;transition:.2s}
+.step-tab.active{color:#fff;border-bottom-color:#818cf8}
+.step-tab.done{color:#6ee7b7}
+.wrap{max-width:860px;margin:28px auto;padding:0 16px}
+.card{background:#fff;border-radius:10px;border:1px solid #e2e8f0;padding:26px;margin-bottom:18px}
+.card h2{font-size:15px;font-weight:700;color:#1a1a2e;margin-bottom:5px}
+.sub{font-size:13px;color:#64748b;line-height:1.6;margin-bottom:18px}
+.auth-box{text-align:center;padding:40px 24px}
+.auth-box .logo{font-size:48px;margin-bottom:16px}
+.auth-box h2{font-size:20px;font-weight:700;margin-bottom:8px}
+.auth-box p{font-size:14px;color:#64748b;max-width:420px;margin:0 auto 24px}
+.slack-btn{display:inline-flex;align-items:center;gap:10px;background:#4a154b;color:#fff;padding:13px 24px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;border:none;cursor:pointer;transition:.15s}
+.slack-btn:hover{background:#611f69}
+.slack-btn svg{width:20px;height:20px}
+.auth-error{background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 14px;color:#991b1b;font-size:13px;margin:12px auto;max-width:400px}
+.list-input-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+input[type=text],input[type=email],input[type=time]{padding:9px 12px;border:1px solid #e2e8f0;border-radius:6px;font-size:13px;outline:none;color:#1a1a2e;width:100%}
+input:focus{border-color:#818cf8;box-shadow:0 0 0 3px rgba(129,140,248,.12)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:.15s}
+.btn-primary{background:#6366f1;color:#fff}.btn-primary:hover{background:#4f46e5}
+.btn-secondary{background:#f8fafc;color:#475569;border:1px solid #e2e8f0}.btn-secondary:hover{background:#f1f5f9}
+.btn-green{background:#059669;color:#fff}.btn-green:hover{background:#047857}
+.btn-row{display:flex;gap:10px;margin-top:20px;align-items:center;flex-wrap:wrap}
+.hint{font-size:11px;color:#94a3b8;margin-left:auto}
+.list-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:4px}
+.list-card{border:2px solid #e2e8f0;border-radius:8px;padding:14px;cursor:pointer;transition:.15s}
+.list-card:hover{border-color:#818cf8;background:#fafafe}
+.list-card.selected{border-color:#6366f1;background:#eef2ff}
+.list-card .lname{font-size:13px;font-weight:600;color:#1a1a2e}
+.list-card .lid{font-family:monospace;font-size:11px;color:#94a3b8;margin-top:3px}
+.list-card .lchan{font-size:11px;color:#64748b;margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f8fafc;padding:9px 12px;text-align:left;font-weight:600;color:#475569;border-bottom:2px solid #e2e8f0;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+td{padding:9px 12px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+.fid{font-family:monospace;font-size:11px;background:#f1f5f9;padding:2px 6px;border-radius:3px;color:#475569}
+.sample{font-size:11px;color:#94a3b8;word-break:break-word;white-space:normal}
+select{font-size:12px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:5px;background:#fff;width:100%;outline:none}
+select:focus{border-color:#818cf8}
+.custom-role-input{font-size:12px;padding:5px 8px;border:1px solid #818cf8;border-radius:5px;width:100%;outline:none;background:#fafafe;color:#1a1a2e}
+.custom-role-input:focus{box-shadow:0 0 0 3px rgba(129,140,248,.12)}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.b-blue{background:#eff6ff;color:#1d4ed8}.b-purple{background:#f5f3ff;color:#6d28d9}
+.auto-tag{font-size:10px;color:#059669;font-weight:600;margin-left:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px}
+.fg{margin-bottom:14px}
+.sec{font-size:12px;font-weight:700;color:#1a1a2e;padding:14px 0 8px;border-bottom:1px solid #e2e8f0;margin-bottom:14px;text-transform:uppercase;letter-spacing:.5px}
+.sum-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+.sum-row:last-child{border:none}
+.sk{color:#64748b}.sv{font-weight:600;text-align:right;max-width:60%;word-break:break-all}
+.dl-box{text-align:center;padding:28px;background:#f8fafc;border-radius:8px;border:2px dashed #c7d2fe;margin-bottom:16px}
+.dl-box .icon{font-size:36px;margin-bottom:10px}
+.steps-guide{background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:14px 16px;font-size:12px;color:#78350f;line-height:1.8;margin-top:14px}
+.steps-guide ol{padding-left:16px}
+.error{background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 14px;color:#991b1b;font-size:13px;margin-top:8px}
+.hidden{display:none!important}
+.loading{color:#6366f1;font-size:13px;font-weight:600;margin-top:8px}
+.payload-box{background:#0f172a;border-radius:8px;padding:16px;margin-top:14px;position:relative}
+.payload-box pre{color:#e2e8f0;font-size:11px;font-family:'Fira Mono',monospace,monospace;overflow-x:auto;white-space:pre;line-height:1.6;max-height:320px;overflow-y:auto}
+.copy-btn{position:absolute;top:10px;right:10px;background:#6366f1;color:#fff;border:none;border-radius:5px;padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer;transition:.15s}
+.copy-btn:hover{background:#4f46e5}
+.copy-btn.copied{background:#059669}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Slack List &rarr; Power Automate Configurator</h1>
+  <p>Connect once &middot; pick your list &middot; download a ready-to-import flow JSON</p>
+</div>
+
+<div class="steps-bar">
+  <div class="step-tab active" id="tab1">1 &middot; Connect Slack</div>
+  <div class="step-tab" id="tab2">2 &middot; Pick a List</div>
+  <div class="step-tab" id="tab3">3 &middot; Map Fields</div>
+  <div class="step-tab" id="tab4">4 &middot; Configure</div>
+  <div class="step-tab" id="tab5">5 &middot; Download</div>
+</div>
+
+<div class="wrap">
+
+<!-- STEP 1 -->
+<div id="step1">
+  <div class="card">
+    <div class="auth-box">
+      <div class="logo">&#128272;</div>
+      <h2>Connect your Slack account</h2>
+      <p>Authorize the List Export app to read your Slack Lists. You only see lists you already have access to &mdash; Slack enforces your own permissions.</p>
+      <div id="authError" class="auth-error hidden"></div>
+      <button class="slack-btn" onclick="startAuth()">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zM18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zM15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/></svg>
+        Sign in with Slack
+      </button>
+      <p style="font-size:11px;color:#94a3b8;margin-top:16px">Your token stays in your browser session only &mdash; it is never stored on any server.</p>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 2 -->
+<div id="step2" class="hidden">
+  <!-- List requirements guide -->
+  <div class="card" style="border-left:4px solid #6366f1">
+    <h2>&#128204; Does your list have the right columns?</h2>
+    <p class="sub">The workflow and dashboard are built around specific column types. The two <strong>required</strong> columns are the item title (always present in every Slack List) and a Status dropdown. Everything else is optional but adds tiles to the dashboard.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:4px">
+      <div>
+        <div class="sec" style="margin-bottom:8px">Required</div>
+        <table style="font-size:12px">
+          <thead><tr><th>Column</th><th>Slack type</th><th>What it drives</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Item title / action item</strong></td><td><span class="badge b-blue">Text (item name)</span></td><td>All tiles — the item is skipped if this is blank</td></tr>
+            <tr><td><strong>Status</strong></td><td><span class="badge b-blue">Select / Dropdown</span></td><td>KPI counts, all filters, Closed vs. Active split</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="sec" style="margin-bottom:8px">Recommended (adds dashboard tiles)</div>
+        <table style="font-size:12px">
+          <thead><tr><th>Column</th><th>Slack type</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Priority</strong></td><td><span class="badge b-purple">Rating (1–3 stars)</span></td></tr>
+            <tr><td><strong>Owner</strong></td><td><span class="badge b-purple">Person</span></td></tr>
+            <tr><td><strong>Next Steps</strong></td><td><span class="badge b-purple">Text</span></td></tr>
+            <tr><td><strong>Due Date</strong></td><td><span class="badge b-purple">Date</span></td></tr>
+            <tr><td><strong>Requestor</strong></td><td><span class="badge b-purple">Person</span></td></tr>
+            <tr><td><strong>Notes</strong></td><td><span class="badge b-purple">Text</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#6366f1;user-select:none">&#43; Creating a list from scratch? Click here for setup instructions</summary>
+      <div class="steps-guide" style="margin-top:10px">
+        <strong>How to create a compatible Slack List:</strong>
+        <ol>
+          <li>Open any Slack channel &rarr; click the <strong>+</strong> in the message bar &rarr; <strong>List</strong> (or use the Lists shortcut in the left sidebar)</li>
+          <li>Choose <strong>Blank list</strong>. The item title column is always there — rename it to <em>Action Item</em> or <em>Engagement</em></li>
+          <li><strong>Add a Status column:</strong> click <strong>+ Add column</strong> &rarr; <strong>Select</strong> &rarr; name it <em>Status</em>. Add at least these options:
+            <ul style="margin-top:4px;padding-left:16px">
+              <li><code>Open</code></li>
+              <li><code>In Progress</code></li>
+              <li><code>On-Hold</code></li>
+              <li><code>Closed</code></li>
+            </ul>
+            <span style="font-size:11px;color:#64748b">The configurator auto-detects these labels — if you name them differently you can remap them in step 3.</span>
+          </li>
+          <li><strong>Add a Priority column:</strong> click <strong>+ Add column</strong> &rarr; <strong>Rating</strong> &rarr; name it <em>Priority</em> (1 = Low, 2 = Medium, 3 = High)</li>
+          <li><strong>Add a Next Steps column:</strong> <strong>+ Add column</strong> &rarr; <strong>Text</strong> &rarr; name it <em>Next Steps</em></li>
+          <li><strong>Add an Owner column:</strong> <strong>+ Add column</strong> &rarr; <strong>Person</strong> &rarr; name it <em>Owner</em> or <em>DT Owner</em></li>
+          <li><strong>Optional:</strong> add a <strong>Date</strong> column called <em>Due Date</em> or <em>Milestone Date</em>, a second <strong>Person</strong> column called <em>Requestor</em>, and a <strong>Text</strong> column called <em>Notes</em></li>
+          <li>Add a few rows, then come back here and click <strong>Fetch this list</strong> or <strong>Show all my lists</strong> to pick it</li>
+        </ol>
+        <strong>&#9888;&#65039; Tip:</strong> once the workflow runs, avoid renaming or deleting columns — the workflow embeds the internal column IDs, so the structure should stay stable. Adding new columns is always fine.
+      </div>
+    </details>
+  </div>
+  <div class="card">
+    <h2>Pick a Slack List</h2>
+    <p class="sub">Connected as <strong id="connectedUser" style="color:#6366f1"></strong>. Enter a list ID directly or fetch all your lists.</p>
+    <div class="list-input-row">
+      <input type="text" id="manualListId" placeholder="Paste a list ID, e.g. F0A7RJAN65A" style="max-width:280px;width:280px;flex:0 0 auto">
+      <button class="btn btn-primary" onclick="fetchWithId()">Fetch this list</button>
+      <button class="btn btn-secondary" onclick="fetchAllLists()">&#8595; Show all my lists</button>
+    </div>
+    <div id="listPickerWrap" class="hidden">
+      <p style="font-size:12px;font-weight:600;color:#475569;margin-bottom:10px">Your lists:</p>
+      <div class="list-picker" id="listPicker"></div>
+      <div class="btn-row" style="margin-top:14px">
+        <button class="btn btn-primary" onclick="confirmListPick()">Use selected list &rarr;</button>
+      </div>
+    </div>
+    <div id="fetchError" class="error hidden"></div>
+    <div id="fetchLoading" class="loading hidden">Fetching from Slack&hellip;</div>
+  </div>
+</div>
+
+<!-- STEP 3 -->
+<div id="step3" class="hidden">
+  <div class="card">
+    <h2>Map your fields</h2>
+    <p class="sub">Fields auto-detected from your list. Assign each a semantic role &mdash; items marked <span style="font-size:10px;color:#059669;font-weight:600">auto</span> were guessed from the name, confirm or change them.</p>
+    <table>
+      <thead><tr><th>Field ID</th><th>Detected name</th><th>Sample values</th><th>Type</th><th>Semantic role</th></tr></thead>
+      <tbody id="fieldTableBody"></tbody>
+    </table>
+  </div>
+  <div class="card hidden" id="statusMapCard">
+    <h2>Map status options</h2>
+    <p class="sub">Your status field uses these option IDs. Map them to standard labels for the flow's filters and email.</p>
+    <table>
+      <thead><tr><th>Option ID</th><th>Label in Slack</th><th>Sample items</th><th>Standard state</th></tr></thead>
+      <tbody id="optTableBody"></tbody>
+    </table>
+  </div>
+  <div class="card hidden" id="userMapCard">
+    <h2>Map user IDs</h2>
+    <p class="sub">These Slack user IDs were found in your list. Enter a display name for each so the email shows real names instead of IDs.</p>
+    <table>
+      <thead><tr><th>User ID</th><th>Appears in items</th><th>Display name</th></tr></thead>
+      <tbody id="userTableBody"></tbody>
+    </table>
+  </div>
+  <div id="mappingWarning" class="hidden" style="background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:10px 14px;font-size:12px;color:#78350f;margin-top:4px">
+    <strong>&#9888;&#65039; Missing required fields:</strong> <span id="mappingWarningText"></span>
+    Map them above before continuing, or the report will be missing key data. See the <em>list setup guide</em> in step 2 if your list doesn&rsquo;t have these columns yet.
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" onclick="goStep(2)">&larr; Back</button>
+    <button class="btn btn-primary" onclick="goStep(4)">&rarr; Configure</button>
+    <span class="hint" id="mappingHint"></span>
+  </div>
+</div>
+
+<!-- STEP 4 -->
+<div id="step4" class="hidden">
+  <div class="card">
+    <h2>Configure your flow</h2>
+    <p class="sub">These values are written directly into the generated flow JSON.</p>
+    <div class="sec">Email</div>
+    <div class="grid2">
+      <div class="fg"><label>Send report to *</label><input type="email" id="cfgEmail" placeholder="you@company.com"></div>
+      <div class="fg"><label>Report title</label><input type="text" id="cfgTitle" placeholder="Weekly ACE Services Report"></div>
+    </div>
+    <div class="sec">Schedule <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; only needed if downloading your own PA package</span></div>
+    <div class="grid2">
+      <div class="fg"><label>Day of week</label>
+        <select id="cfgDay"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select>
+      </div>
+      <div class="fg"><label>Time (24h, Eastern)</label><input type="time" id="cfgTime" value="09:00"></div>
+    </div>
+    <div class="sec">SharePoint <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; optional, for archiving reports</span></div>
+    <div class="fg"><label>SharePoint site URL</label><input type="text" id="cfgSpSite" placeholder="https://yourcompany.sharepoint.com/sites/YourSite"></div>
+    <div class="fg"><label>Folder path</label><input type="text" id="cfgSpPath" placeholder="/Documents/Weekly Reports"></div>
+    <div class="sec">Dynatrace Bizevents <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; optional, for tracking</span></div>
+    <div class="fg"><label>Dynatrace environment URL</label><input type="text" id="cfgDtUrl" placeholder="https://abc12345.live.dynatrace.com"></div>
+    <div class="sec">Shared Flow Webhook <span style="font-weight:400;font-size:11px;color:#94a3b8">&mdash; paste this into your Dynatrace Workflow or test directly</span></div>
+    <div class="fg"><label>Webhook URL <span style="font-weight:400;color:#94a3b8">(CPL Report API &mdash; HTTP trigger URL from Power Automate)</span></label><input type="text" id="cfgWebhook" placeholder="https://prod-xx.westus.logic.azure.com/workflows/..."></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" onclick="goStep(3)">&larr; Back</button>
+    <button class="btn btn-primary" onclick="goStep(5)">&rarr; Review &amp; Download</button>
+  </div>
+</div>
+
+<!-- STEP 5 -->
+<div id="step5" class="hidden">
+  <div class="card">
+    <h2>Your flow is ready</h2>
+    <div id="summaryRows"></div>
+  </div>
+  <!-- JSON Payload card — always shown -->
+  <div class="card">
+    <h2>&#128203; Your JSON Payload</h2>
+    <p class="sub">Copy this into your <strong>Dynatrace Workflow</strong> HTTP action body, or use it to call the CPL Report API directly. The payload contains your list ID, field mappings, and status labels.</p>
+    <div class="payload-box">
+      <button class="copy-btn" id="copyPayloadBtn" onclick="copyPayload()">Copy</button>
+      <pre id="payloadPre"></pre>
+    </div>
+  </div>
+  <!-- Credential Vault setup card — shown when webhook URL is set -->
+  <div class="card" id="credVaultCard" style="display:none;border:2px solid #f59e0b;background:#fffbeb">
+    <h2>&#128273; Required: Set up DT Credential Vault first</h2>
+    <p class="sub" style="color:#92400e;font-weight:600">Before importing the DT workflow, store your Slack tokens in Dynatrace Credential Vault. The workflow reads tokens from Vault — no secrets are embedded in the JSON file.</p>
+    <div class="steps-guide" style="background:#fef3c7;border-color:#fcd34d">
+      <strong>&#128204; Step 1 — Create two entries in DT Credential Vault:</strong>
+      <p style="margin:6px 0 4px;font-size:13px">Go to <strong>DT &rarr; Settings &rarr; Credential Vault &rarr; Add new credential</strong></p>
+      <ol>
+        <li>
+          <strong>Entry 1 — Access Token</strong><br>
+          Type: <strong>Token</strong> &nbsp;|&nbsp; Name: <code>slack-cpl-access-token</code><br>
+          Token value: <span id="vaultAccessTokenDisplay" style="font-family:monospace;font-size:12px;background:#fff;border:1px solid #d1d5db;padding:2px 6px;border-radius:3px;word-break:break-all">Connect Slack (Step 1) to see your token here</span>
+        </li>
+        <li style="margin-top:10px">
+          <strong>Entry 2 — Refresh Token</strong><br>
+          Type: <strong>Token</strong> &nbsp;|&nbsp; Name: <code>slack-cpl-refresh-token</code><br>
+          Token value: <span id="vaultRefreshTokenDisplay" style="font-family:monospace;font-size:12px;background:#fff;border:1px solid #d1d5db;padding:2px 6px;border-radius:3px;word-break:break-all">Connect Slack (Step 1) to see your token here</span>
+        </li>
+      </ol>
+      <p style="margin:10px 0 0;font-size:12px;color:#78350f">&#9888;&#65039; Save the <strong>Credential IDs</strong> that DT assigns (shown after creating each entry) — you&rsquo;ll need them in the next step.</p>
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#ecfdf5;border-color:#6ee7b7">
+      <strong>&#128204; Step 2 — Update the credential IDs in the downloaded workflow:</strong>
+      <ol>
+        <li>Download the DT Workflow JSON (button below)</li>
+        <li>Open it in a text editor and find <code>"tokenSecretId": "SLACK_CPL_ACCESS_TOKEN_ID"</code></li>
+        <li>Replace <code>SLACK_CPL_ACCESS_TOKEN_ID</code> with the actual credential ID from DT (looks like <code>CREDENTIALS_VAULT-XXXXXXXXXXXXXXXXX</code>)</li>
+        <li>Save and import the updated JSON into DT &rarr; Automations &rarr; Workflows &rarr; <strong>&#8942; &rarr; Import</strong></li>
+      </ol>
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#eff6ff;border-color:#93c5fd">
+      <strong>&#128204; Step 3 — Keep tokens fresh automatically:</strong>
+      <p style="margin:4px 0 0;font-size:13px">Download the <strong>CPL Update DT Vault</strong> PA flow (button below). Add a call to this flow at the end of your existing daily token rotation PA flow — it will push fresh tokens to DT Credential Vault every day, so the weekly workflow always has a valid token.</p>
+    </div>
+  </div>
+
+  <!-- DT Workflow download card — shown when webhook URL is set -->
+  <div class="card" id="dtWorkflowCard" class="hidden">
+    <div class="dl-box" style="background:#f0f9ff;border-color:#7dd3fc">
+      <div class="icon">&#9881;&#65039;</div>
+      <button class="btn" style="background:#0369a1;color:#fff;font-size:15px;padding:14px 32px;border-radius:6px;cursor:pointer" onclick="downloadDTWorkflow()">&#8595; Download DT Workflow (.json)</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Import into Dynatrace &rarr; Automations &rarr; Workflows &rarr; <strong>&#8942; &rarr; Import</strong></p>
+    </div>
+    <div class="steps-guide" style="margin-top:14px">
+      <strong>What the workflow does (3 tasks):</strong>
+      <ol>
+        <li><strong>http_request_1</strong> &mdash; fetches current Slack List items directly from the Slack API (server-side, no CORS)</li>
+        <li><strong>bizevent_ingest</strong> &mdash; JS task that runs after http_request_1 and ingests three bizevent types into Dynatrace: <code>cpl.item</code> (one per list item), <code>cpl.snapshot</code> (weekly rollup), <code>cpl.summary</code> (human-readable text summary). No extra token needed &mdash; uses the workflow&rsquo;s built-in DT credentials.</li>
+        <li><strong>trigger_pa_report</strong> &mdash; POSTs your payload to the CPL Report API &rarr; generates the email &amp; uploads HTML to SharePoint (runs in parallel with the bizevent task)</li>
+      </ol>
+      <strong>After importing:</strong>
+      <ol>
+        <li>Open the workflow &rarr; check the schedule (day &amp; time)</li>
+        <li>Toggle it <strong>Active</strong></li>
+        <li>Run it manually once to verify bizevents appear: <strong>DT &rarr; Notebooks &rarr; New</strong> &rarr; paste <code>fetch bizevents, from: -1h | filter event.type == "cpl.snapshot"</code></li>
+        <li>&#9888;&#65039; Replace <code>SLACK_CPL_ACCESS_TOKEN_ID</code> in the JSON with the credential ID from DT Credential Vault (see the setup card above)</li>
+        <li>Download and add the <strong>CPL Update DT Vault</strong> PA flow to your daily rotation flow (button below) so tokens stay fresh every week</li>
+      </ol>
+    </div>
+  </div>
+  <!-- Dashboard download card — always shown -->
+  <div class="card">
+    <div class="dl-box" style="background:#f5f3ff;border-color:#c4b5fd">
+      <div class="icon">&#128202;</div>
+      <button class="btn" style="background:#7c3aed;color:#fff;font-size:15px;padding:14px 32px;border-radius:6px;cursor:pointer" onclick="downloadDashboard()">&#8595; Download CPL Dashboard (.json)</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Import into Dynatrace &rarr; Dashboards &rarr; <strong>&#8942; &rarr; Import</strong></p>
+    </div>
+    <div class="steps-guide" style="margin-top:14px">
+      <strong>What&rsquo;s in the dashboard (23 tiles):</strong>
+      <ol>
+        <li><strong>KPI row</strong> &mdash; Active, Past due, New this week, Completed this week, Net change, Closed total</li>
+        <li><strong>Charts</strong> &mdash; By status (pie), By priority, Workload by owner, By requestor, Age distribution, Active over time (line), Throughput per week</li>
+        <li><strong>Tables</strong> &mdash; Active engagements (full detail), Longest untouched, Past due detail, On-Hold oldest first, Owner &times; status breakdown, Completed by owner, Completed by requestor, All closed items, Weekly AI summary</li>
+        <li><strong>Filter variables</strong> &mdash; Owner, Requestor, Status, Priority, Min age (days)</li>
+      </ol>
+      <strong>Tiles populate after the first workflow run.</strong> To verify data is flowing: paste this into a DT Notebook: <code>fetch bizevents, from: -1h | filter startsWith(event.type, "cpl.")</code>
+    </div>
+  </div>
+  <!-- CPL Update DT Vault PA flow download card — shown when webhook URL is set -->
+  <div class="card" id="dtVaultFlowCard" style="display:none">
+    <div class="dl-box" style="background:#fff7ed;border-color:#fdba74">
+      <div class="icon">&#128260;</div>
+      <button class="btn" style="background:#ea580c;color:#fff;font-size:15px;padding:14px 32px;border-radius:6px;cursor:pointer" onclick="downloadVaultUpdateFlow()">&#8595; Download CPL Update DT Vault (.json)</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">PA flow that pushes fresh Slack tokens to DT Credential Vault &mdash; call this at the end of your daily token rotation flow</p>
+    </div>
+    <div class="steps-guide" style="margin-top:14px">
+      <strong>After importing into Power Automate:</strong>
+      <ol>
+        <li>Open the flow &rarr; find the <strong>Initialize Variables</strong> action at the top</li>
+        <li>Set <code>dtEnvironmentUrl</code> to your DT environment base URL (e.g. <code>https://abc12345.apps.dynatrace.com</code>)</li>
+        <li>Set <code>dtApiToken</code> to a DT API token with <code>credentialVault.write</code> scope (generate in DT &rarr; Access Tokens)</li>
+        <li>Set <code>accessTokenCredId</code> to the credential ID of your <code>slack-cpl-access-token</code> entry (e.g. <code>CREDENTIALS_VAULT-XXXXXXXXXXXXXXXXX</code>)</li>
+        <li>Set <code>refreshTokenCredId</code> to the credential ID of your <code>slack-cpl-refresh-token</code> entry</li>
+        <li>In your daily token rotation flow, add an HTTP action at the end that POSTs to this flow&rsquo;s URL with <code>&#123;"access_token": "...", "refresh_token": "..."&#125;</code></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- Bucketing / data retention card — always shown -->
+  <div class="card">
+    <h2>&#128274; Data retention &amp; bucketing</h2>
+    <p class="sub">By default, bizevents are stored in the <strong>default</strong> bucket with a <strong>35-day</strong> retention period. If you want to keep history longer (e.g. a full year for trending), create a custom bucket before running the workflow for the first time.</p>
+    <div class="steps-guide">
+      <strong>How to create a long-retention bucket (DT Platform):</strong>
+      <ol>
+        <li>Go to <strong>DT &rarr; Data &amp; AI &rarr; Data Management &rarr; Buckets</strong></li>
+        <li>Click <strong>Add bucket</strong> &rarr; give it a name, e.g. <code>cpl_weekly_reports</code></li>
+        <li>Set <strong>Retention</strong> to your target (e.g. 395 days for 13 months). Longer retention consumes more DPS storage.</li>
+        <li>Add a <strong>Routing rule</strong> (matcher): <code>matchesValue(event.provider, "cpl-weekly")</code> &mdash; this routes all three CPL event types (<code>cpl.item</code>, <code>cpl.snapshot</code>, <code>cpl.summary</code>) into the bucket.</li>
+        <li>Save and confirm. Rules apply to new ingestion only &mdash; existing events stay in the default bucket.</li>
+      </ol>
+      <strong>Trend tiles in the dashboard use the full timeframe</strong> (no <code>from: -8d</code> filter). Once you have several weeks of history, set the dashboard timeframe to 90&nbsp;days or more to see rolling trends.
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#f0fdf4;border-color:#86efac">
+      <strong>&#128200; Timeseries you can build from these bizevents:</strong>
+      <ol>
+        <li><strong>Active count over time</strong> &mdash; <code>fetch bizevents | filter event.type == "cpl.snapshot" | sort timestamp asc | fields timestamp, active = toLong(cpl.active)</code> &rarr; use a <strong>lineChart</strong> tile</li>
+        <li><strong>Past-due rate</strong> &mdash; <code>| fieldsAdd pct = round(toLong(cpl.overdue_count) * 100.0 / toLong(cpl.active), 1)</code> appended to the snapshot query</li>
+        <li><strong>Weekly throughput</strong> &mdash; <code>fetch bizevents | filter event.type == "cpl.snapshot" | fields week = cpl.week, new = toLong(cpl.new_count), closed = toLong(cpl.newly_closed_count)</code> &rarr; use a <strong>categoricalBarChart</strong> tile</li>
+        <li><strong>Owner workload trend</strong> &mdash; run a <code>cpl.item</code> query grouped by <code>cpl.owner</code> and <code>cpl.week</code>, then pivot on week</li>
+        <li><strong>Davis anomaly detection</strong> &mdash; paste any <code>cpl.snapshot</code> timeseries into DT Notebooks and run <strong>Analyze &rarr; Anomaly detection</strong> to surface unusual spikes in active items</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- OpenPipeline card — always shown -->
+  <div class="card">
+    <h2>&#128260; OpenPipeline — routing &amp; processing</h2>
+    <p class="sub">OpenPipeline lets you transform, enrich, and route bizevents <em>before</em> they are stored in Grail. Use it to send CPL events to your custom retention bucket, mask sensitive fields, or add computed attributes at ingest time.</p>
+    <div class="steps-guide">
+      <strong>Route CPL events to your custom bucket:</strong>
+      <ol>
+        <li>Go to <strong>DT &rarr; Data &amp; AI &rarr; OpenPipeline</strong></li>
+        <li>Select the <strong>Business Events</strong> pipeline (or create a new one)</li>
+        <li>Add a <strong>Routing</strong> processor at the end of the pipeline</li>
+        <li>Set the matcher to: <code>matchesValue(event.provider, "cpl-weekly")</code></li>
+        <li>Set the destination to your custom bucket (e.g. <code>cpl_weekly_reports</code>)</li>
+        <li>Save &amp; activate. All future <code>cpl.item</code>, <code>cpl.snapshot</code>, and <code>cpl.summary</code> events will land in that bucket.</li>
+      </ol>
+      <p style="font-size:12px;color:#64748b;margin:8px 0 0">&#9888;&#65039; Routing rules only apply to <strong>newly ingested</strong> events. Existing events stay in whichever bucket they were written to.</p>
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#eff6ff;border-color:#93c5fd">
+      <strong>&#127381; Optional processing steps (add before routing):</strong>
+      <ol>
+        <li><strong>Field transformation</strong> &mdash; use a <strong>Field extraction</strong> processor to parse or rename fields, e.g. split <code>cpl.owner</code> into first/last name if your Slack display names follow a pattern</li>
+        <li><strong>Data enrichment</strong> &mdash; add a <strong>Fields add</strong> processor to stamp a constant like <code>cpl.account = "HCA"</code> on every event so you can filter by account in multi-tenant setups</li>
+        <li><strong>Privacy / masking</strong> &mdash; use a <strong>Mask</strong> processor on <code>cpl.action</code> or <code>cpl.next_steps</code> if the list contains PII before data leaves your environment</li>
+        <li><strong>Filter out noise</strong> &mdash; use a <strong>Filter</strong> processor to drop test runs or events with <code>cpl.total == 0</code> (empty list fetches) so they don&rsquo;t inflate history</li>
+        <li><strong>Metric extraction</strong> &mdash; use a <strong>Metric extraction</strong> processor on <code>cpl.snapshot</code> events to push <code>cpl.active</code>, <code>cpl.overdue_count</code> etc. as DT metrics — then you can use them in anomaly detectors and SLOs</li>
+      </ol>
+    </div>
+    <div class="steps-guide" style="margin-top:12px;background:#fefce8;border-color:#fde047">
+      <strong>&#128161; Metric extraction example (for anomaly detection):</strong>
+      <p style="margin:4px 0 8px;font-size:13px">In OpenPipeline, add a <strong>Metric extraction</strong> processor on the Business Events pipeline with matcher <code>event.type == "cpl.snapshot"</code>:</p>
+      <ul style="list-style:disc;padding-left:18px;font-size:13px;line-height:1.7">
+        <li>Metric key: <code>cpl.active.gauge</code> &nbsp;|&nbsp; Value field: <code>cpl.active</code> &nbsp;|&nbsp; Dimensions: <code>event.provider</code></li>
+        <li>Metric key: <code>cpl.overdue.gauge</code> &nbsp;|&nbsp; Value field: <code>cpl.overdue_count</code></li>
+      </ul>
+      <p style="margin:8px 0 0;font-size:13px">Once extracted, go to <strong>DT &rarr; Automations &rarr; Anomaly Detectors</strong> and add a static-threshold or adaptive-baseline detector on <code>cpl.active.gauge</code> to alert when active items spike unexpectedly.</p>
+    </div>
+  </div>
+
+  <div class="card" id="sendNowCard" class="hidden">
+    <div class="dl-box" style="background:#f0fdf4;border-color:#86efac">
+      <div class="icon">&#9889;</div>
+      <button class="btn btn-green" style="font-size:15px;padding:14px 32px" onclick="sendReportNow()">&#9889; Send Report Now</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Calls the shared flow directly &mdash; your report will arrive by email within minutes. No import needed.</p>
+      <div id="sendStatus" style="margin-top:12px;font-size:13px;font-weight:600"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="dl-box">
+      <div class="icon">&#128230;</div>
+      <button class="btn btn-green" style="font-size:15px;padding:14px 32px" onclick="downloadFlow()">&#8595; Download PA Package (.zip)</button>
+      <p style="font-size:12px;color:#64748b;margin-top:10px">Import via Power Automate &rarr; My Flows &rarr; <strong>Import</strong> &rarr; <strong>Import Package (Legacy)</strong> &rarr; upload the .zip</p>
+    </div>
+    <div class="steps-guide">
+      <strong>After importing:</strong>
+      <ol>
+        <li>Open the flow &mdash; Power Automate will prompt you to connect <strong>Office 365 Outlook</strong> and <strong>SharePoint</strong></li>
+        <li>Find <strong>STEP_1_Token_Rotation_Placeholder</strong> &mdash; replace it with your refresh-token steps (see <code>docs/build-your-flow.md</code> &rarr; Section 2)</li>
+        <li>In <strong>STEP_2_HTTP_Fetch_List</strong>, replace <code>YOUR_XOXP_TOKEN_HERE</code> with your <code>xoxp-</code> user token (or wire up token rotation)</li>
+        <li>Run a manual test &mdash; verify the email arrives and the HTML looks correct</li>
+        <li>Turn on the recurrence trigger</li>
+        <li>&#9888;&#65039; Move all tokens/secrets to Azure Key Vault before sharing the flow file with anyone</li>
+      </ol>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" onclick="goStep(4)">&larr; Back</button>
+    <button class="btn btn-secondary" onclick="startOver()">&#8635; Configure another list</button>
+  </div>
+</div>
+
+</div>
+
+<script>
+var slackToken = '';
+var slackRefreshToken = '';
+var slackUid = '';
+var detectedFields = [];
+var fieldRoles = {};
+var optionMaps = {};
+var userMaps = {};   // { slackUserId: displayName }
+var detectedUserIds = {}; // { slackUserId: { id, samples: [] } }
+var selectedListId = '';
+var selectedListName = '';
+
+// Friendly name overrides for known status option IDs
+var OPTION_NAME_MAP = {
+  'OptE0MOASMI': 'In Progress',
+  'OptM3R0NEPA': 'On-Hold',
+  'Opt260HLUJM': 'Closed',
+  'OptA2Y681E6': 'Open'
+};
+
+// Friendly name overrides for known field IDs (add your own here)
+var FIELD_NAME_MAP = {
+  'Col0A7JJ9MK2R': 'Priority',
+  'Col0A810F5ZA5': 'Action Item',
+  'Col0A7FKQ1BCK': 'Status',
+  'Col0A7FLW7X6F': 'Owner',
+  'Col0A7RL89T5J': 'Assigned To (user ID)',
+  'Col0A76K4QYUF': 'Due Date',
+  'Col0A7RL9SLRJ': 'Stakeholders',
+  'Col0A7JKJSLPP': 'Notes'
+};
+
+var ROLES = ['-- skip --','title','status','next_steps','owner','priority','due_date','notes','requestor'];
+var ROLE_LABELS = {
+  '-- skip --': '-- skip --',
+  'title': 'Title / Name',
+  'status': 'Status',
+  'next_steps': 'Next Steps',
+  'owner': 'Owner',
+  'priority': 'Priority',
+  'due_date': 'Due Date',
+  'notes': 'Notes',
+  'requestor': 'Requestor'
+};
+var STD_STATES = ['In Progress','Open','On-Hold','Closed','Done','-- other --'];
+
+window.addEventListener('load', function() {
+  var hash = location.hash.slice(1);
+  var params = new URLSearchParams(hash);
+  var authError = new URLSearchParams(location.search).get('auth_error');
+  if (authError) {
+    var el = document.getElementById('authError');
+    el.textContent = 'Slack auth failed: ' + authError;
+    el.className = 'auth-error';
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
+  if (params.get('token')) {
+    slackToken = decodeURIComponent(params.get('token'));
+    slackRefreshToken = decodeURIComponent(params.get('refresh') || '');
+    slackUid = params.get('uid') || 'you';
+    history.replaceState(null, '', location.pathname);
+    document.getElementById('connectedUser').textContent = slackUid;
+    goStep(2);
+  }
+});
+
+function startAuth() {
+  var clientId = window.SLACK_CLIENT_ID || '241366759330.11828649419415';
+  var redirectUri = encodeURIComponent(window.location.origin + '/.netlify/functions/slack-callback');
+  var userScopes = 'lists:read,files:read';
+  window.location.href = 'https://slack.com/oauth/v2/authorize?client_id=' + clientId + '&scope=&user_scope=' + userScopes + '&redirect_uri=' + redirectUri;
+}
+
+function fetchAllLists() {
+  setFetchUI(true);
+  slackCall('files.list', { types: 'slack_lists', count: 100 }).then(function(data) {
+    if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
+    var lists = data.files || [];
+    if (!lists.length) { showFetchErr('No lists found for your account. Try entering a list ID directly instead.'); return; }
+    renderListPicker(lists);
+    document.getElementById('listPickerWrap').className = '';
+  }).catch(function(e) { showFetchErr(e.message); })
+  .finally(function() { setFetchUI(false); });
+}
+
+function renderListPicker(lists) {
+  var wrap = document.getElementById('listPicker');
+  wrap.innerHTML = '';
+  lists.forEach(function(l) {
+    var d = document.createElement('div');
+    d.className = 'list-card';
+    d.dataset.id = l.id || l.file_id || '';
+    d.dataset.name = l.title || l.name || l.id || '';
+    d.innerHTML = '<div class="lname">' + (l.title || l.name || 'Untitled') + '</div>'
+      + '<div class="lid">' + (l.id || l.file_id || '') + '</div>'
+      + '<div class="lchan">' + (l.channel ? '#' + l.channel : '') + '</div>';
+    d.onclick = function() {
+      document.querySelectorAll('.list-card').forEach(function(c) { c.classList.remove('selected'); });
+      d.classList.add('selected');
+    };
+    wrap.appendChild(d);
+  });
+}
+
+function confirmListPick() {
+  var sel = document.querySelector('.list-card.selected');
+  if (!sel) { alert('Select a list first.'); return; }
+  selectedListId = sel.dataset.id;
+  selectedListName = sel.dataset.name;
+  loadListItems(selectedListId);
+}
+
+function fetchWithId() {
+  var id = document.getElementById('manualListId').value.trim();
+  if (!id) { showFetchErr('Enter a list ID first.'); return; }
+  selectedListId = id;
+  selectedListName = id;
+  loadListItems(id);
+}
+
+function loadListItems(listId) {
+  setFetchUI(true);
+  // Reset all mapping state for the new list
+  optionMaps = {}; userMaps = {}; detectedUserIds = {};
+  slackCall('slackLists.items.list', { list_id: listId }).then(function(data) {
+    if (!data.ok) { showFetchErr('Slack error: ' + data.error); return; }
+    parseItems(data.items || []);
+    if (!document.getElementById('cfgTitle').value) {
+      document.getElementById('cfgTitle').value = selectedListName + ' Weekly Report';
+    }
+    goStep(3);
+  }).catch(function(e) { showFetchErr(e.message); })
+  .finally(function() { setFetchUI(false); });
+}
+
+function slackCall(method, body) {
+  // Route through Netlify proxy to avoid CORS — Slack's Lists API blocks direct browser calls
+  return fetch('/.netlify/functions/slack-proxy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ method: method, token: slackToken, params: body })
+  }).then(function(r) { return r.json(); });
+}
+
+function setFetchUI(loading) {
+  document.getElementById('fetchLoading').className = loading ? 'loading' : 'loading hidden';
+  document.getElementById('fetchError').className = 'error hidden';
+}
+function showFetchErr(msg) {
+  var el = document.getElementById('fetchError');
+  el.textContent = msg; el.className = 'error'; setFetchUI(false);
+}
+
+function parseItems(items) {
+  var fmap = {};
+  items.forEach(function(item) {
+    // First pass: collect all field data
+    var itemTextFields = {}; // key -> text value for this item
+    (item.fields || []).forEach(function(f) {
+      var key = f.key || f.id; if (!key) return;
+      if (!fmap[key]) fmap[key] = { id: key, name: FIELD_NAME_MAP[key] || f.name || f.label || key, samples: [], type: 'text', options: {} };
+      if (f.value && typeof f.value === 'string' && f.value.startsWith('Opt')) {
+        fmap[key].type = 'select';
+        // Store both the option ID and any human-readable label Slack returns
+        var optLabel = f.label || f.text || '';
+        if (!fmap[key].options[f.value]) {
+          fmap[key].options[f.value] = { id: f.value, label: optLabel, samples: [] };
+        } else {
+          if (optLabel && !fmap[key].options[f.value].label) fmap[key].options[f.value].label = optLabel;
+          if (!fmap[key].options[f.value].samples) fmap[key].options[f.value].samples = [];
+        }
+      } else {
+        // Use f.text if non-empty, then f.value — covers user ID fields where text="" but value="U..."
+        var rawText = (f.text != null && String(f.text)) ? String(f.text) : '';
+        var rawVal  = (f.value != null && String(f.value)) ? String(f.value) : '';
+        var v = rawText || rawVal;
+        if (v) {
+          itemTextFields[key] = v;
+          if (fmap[key].samples.indexOf(v) === -1 && fmap[key].samples.length < 5) fmap[key].samples.push(v);
+        }
+        // Also scan f.value directly for user IDs even when f.text is non-empty
+        // (some Slack fields carry both display text and a user ID value)
+        if (rawVal && rawVal !== v) {
+          var extraMatches = rawVal.match(/U[A-Z0-9]{6,11}/g);
+          if (extraMatches && !itemTextFields['__uid_extra__']) itemTextFields['__uid_extra__'] = rawVal;
+        }
+      }
+    });
+    // Second pass: attach item title as a sample to each option used by this item
+    // The 'name' key is the standard Slack list title field — try it first.
+    // item.name from the API is often just a row number ("1","2"…), so skip it.
+    var itemTitle = itemTextFields['name'] || item.title || '';
+    if (!itemTitle) {
+      // Pick the longest text value that isn't just digits/dates/user IDs
+      var bestLen = 4;
+      Object.values(itemTextFields).forEach(function(v) {
+        if (v.length > bestLen && !/^[\d\-\/\. ]+$/.test(v) && !/^U[A-Z0-9]{6,}/.test(v)) {
+          bestLen = v.length;
+          itemTitle = v;
+        }
+      });
+    }
+    // Truncate very long titles for display
+    if (itemTitle.length > 50) itemTitle = itemTitle.substring(0, 47) + '…';
+    if (itemTitle) {
+      (item.fields || []).forEach(function(f) {
+        var key = f.key || f.id; if (!key) return;
+        if (f.value && typeof f.value === 'string' && f.value.startsWith('Opt') && fmap[key] && fmap[key].options[f.value]) {
+          var sArr = fmap[key].options[f.value].samples;
+          if (sArr.indexOf(itemTitle) === -1 && sArr.length < 3) sArr.push(itemTitle);
+        }
+      });
+    }
+    // Third pass: detect Slack user IDs (U + 6-11 uppercase alphanumeric) in text fields
+    // IDs can be pipe-separated (U018K0YAMD5|U01KS2D6939) or comma-separated
+    Object.values(itemTextFields).forEach(function(val) {
+      var matches = val.match(/U[A-Z0-9]{6,11}/g);
+      if (matches) {
+        matches.forEach(function(uid) {
+          if (!detectedUserIds[uid]) detectedUserIds[uid] = { id: uid, samples: [] };
+          var sArr = detectedUserIds[uid].samples;
+          if (itemTitle && sArr.indexOf(itemTitle) === -1 && sArr.length < 3) sArr.push(itemTitle);
+        });
+      }
+    });
+  });
+  detectedFields = Object.values(fmap);
+  fieldRoles = {};
+  var h = {
+    title: /name|title|action|item|task/i, status: /status|state/i,
+    next_steps: /next.?step|follow/i, owner: /owner|assign/i,
+    priority: /prio/i, due_date: /due|date|deadline/i,
+    notes: /note|comment/i, requestor: /request|hca/i
+  };
+  detectedFields.forEach(function(f) {
+    var matched = false;
+    Object.keys(h).forEach(function(role) {
+      if (!matched && (h[role].test(f.name) || h[role].test(f.id))) { fieldRoles[f.id] = role; matched = true; }
+    });
+    if (!matched) fieldRoles[f.id] = '-- skip --';
+  });
+  renderFieldTable();
+  renderOptTable();
+  renderUserTable();
+}
+
+function renderFieldTable() {
+  var tb = document.getElementById('fieldTableBody');
+  tb.innerHTML = '';
+  detectedFields.forEach(function(f) {
+    var currentRole = fieldRoles[f.id] || '-- skip --';
+    // A role is "custom" if it's not blank and not one of the predefined ROLES
+    var isCustom = currentRole && ROLES.indexOf(currentRole) === -1;
+    var auto = !isCustom && currentRole && currentRole !== '-- skip --';
+    var selectVal = isCustom ? '-- custom --' : currentRole;
+    var opts = ROLES.map(function(r) {
+      return '<option value="' + r + '"' + (selectVal === r ? ' selected' : '') + '>' + (ROLE_LABELS[r] || r) + '</option>';
+    }).join('');
+    opts += '<option value="-- custom --"' + (isCustom ? ' selected' : '') + '>✏ Custom label…</option>';
+    var sampleText = f.type === 'select'
+      ? Object.values(f.options).slice(0,3).map(function(o) { return (o && o.label) ? o.label : (o && o.id) ? o.id : String(o); }).join(', ')
+      : (f.samples||[]).slice(0,3).join(' · ') || '--';
+    var customVal = isCustom ? currentRole.replace(/"/g, '&quot;') : '';
+    var customHidden = isCustom ? '' : 'display:none;';
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><span class="fid">' + f.id + '</span></td>'
+      + '<td>' + f.name + (auto ? '<span class="auto-tag"> auto</span>' : '') + '</td>'
+      + '<td><span class="sample" title="' + sampleText + '">' + sampleText + '</span></td>'
+      + '<td><span class="badge ' + (f.type==='select' ? 'b-purple">Select' : 'b-blue">Text') + '</span></td>'
+      + '<td>'
+      +   '<select data-fid="' + f.id + '" onchange="onRoleChange(this)">' + opts + '</select>'
+      +   '<input type="text" data-fid="' + f.id + '" class="custom-role-input" placeholder="Enter your label…" value="' + customVal + '"'
+      +     ' style="margin-top:5px;' + customHidden + '" oninput="fieldRoles[this.dataset.fid]=this.value;updateHint()">'
+      + '</td>';
+    tb.appendChild(tr);
+  });
+  updateHint();
+}
+
+function onRoleChange(sel) {
+  var fid = sel.dataset.fid;
+  var td = sel.parentNode;
+  var customInput = td.querySelector('.custom-role-input');
+  if (sel.value === '-- custom --') {
+    customInput.style.display = 'block';
+    customInput.focus();
+    // Store whatever is currently in the input (may be empty until user types)
+    fieldRoles[fid] = customInput.value || '';
+  } else {
+    customInput.style.display = 'none';
+    fieldRoles[fid] = sel.value;
+  }
+  renderOptTable();
+  updateHint();
+}
+
+function renderOptTable() {
+  var card = document.getElementById('statusMapCard');
+  var tb = document.getElementById('optTableBody');
+  tb.innerHTML = '';
+  var sf = null;
+  detectedFields.forEach(function(f) { if (fieldRoles[f.id]==='status' && f.type==='select') sf = f; });
+  if (!sf) { card.className = 'card hidden'; return; }
+  card.className = 'card';
+  Object.keys(sf.options).forEach(function(id) {
+    var optObj = sf.options[id];
+    // optObj is { id, label, samples[] }
+    var rawLbl = (optObj && optObj.label) ? optObj.label : id;
+    // Use friendly name if we know this option ID, otherwise use what Slack returned
+    var lbl = OPTION_NAME_MAP[id] || rawLbl;
+    if (!optionMaps[id]) {
+      // Use known mapping first, then fall back to regex heuristics on the label
+      if (OPTION_NAME_MAP[id]) optionMaps[id] = OPTION_NAME_MAP[id];
+      else if (/progress|active/i.test(lbl)) optionMaps[id]='In Progress';
+      else if (/hold|pause/i.test(lbl)) optionMaps[id]='On-Hold';
+      else if (/close|done|complete/i.test(lbl)) optionMaps[id]='Closed';
+      else if (/open|new/i.test(lbl)) optionMaps[id]='Open';
+      else optionMaps[id]=lbl;
+    }
+    var samples = (optObj && optObj.samples && optObj.samples.length) ? optObj.samples : [];
+    var sampleText = samples.length ? samples.join(', ') : '—';
+    var currentMapped = optionMaps[id] || '';
+    var isCustomState = currentMapped && STD_STATES.indexOf(currentMapped) === -1;
+    var selectStateVal = isCustomState ? '-- other --' : currentMapped;
+    var customStateVal = isCustomState ? currentMapped.replace(/"/g, '&quot;') : '';
+    var customStateHidden = isCustomState ? '' : 'display:none;';
+    var opts = STD_STATES.map(function(s) {
+      return '<option value="' + s + '"' + (selectStateVal === s ? ' selected' : '') + '>' + s + '</option>';
+    }).join('');
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><span class="fid">' + id + '</span></td><td><strong>' + lbl + '</strong></td>'
+      + '<td style="word-break:break-word;white-space:normal;color:#666;font-size:0.85em">' + sampleText + '</td>'
+      + '<td>'
+      +   '<select data-oid="' + id + '" onchange="onStateChange(this)">' + opts + '</select>'
+      +   '<input type="text" data-oid="' + id + '" class="custom-role-input" placeholder="Enter custom state…" value="' + customStateVal + '"'
+      +     ' style="margin-top:5px;' + customStateHidden + '" oninput="optionMaps[this.dataset.oid]=this.value">'
+      + '</td>';
+    tb.appendChild(tr);
+  });
+}
+
+function onStateChange(sel) {
+  var oid = sel.dataset.oid;
+  var td = sel.parentNode;
+  var customInput = td.querySelector('.custom-role-input');
+  if (sel.value === '-- other --') {
+    customInput.style.display = 'block';
+    customInput.focus();
+    optionMaps[oid] = customInput.value || '';
+  } else {
+    customInput.style.display = 'none';
+    optionMaps[oid] = sel.value;
+  }
+}
+
+function renderUserTable() {
+  var card = document.getElementById('userMapCard');
+  var tb = document.getElementById('userTableBody');
+  tb.innerHTML = '';
+  var ids = Object.keys(detectedUserIds);
+  if (!ids.length) { card.className = 'card hidden'; return; }
+  card.className = 'card';
+  ids.forEach(function(uid) {
+    var info = detectedUserIds[uid];
+    var samples = info.samples.length ? info.samples.join(', ') : '—';
+    var currentName = userMaps[uid] || '';
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><span class="fid">' + uid + '</span></td>'
+      + '<td style="font-size:0.85em;color:#666;word-break:break-word;white-space:normal">' + samples + '</td>'
+      + '<td><input type="text" placeholder="e.g. Christian Yap" value="' + currentName.replace(/"/g, '&quot;') + '"'
+      + ' data-uid="' + uid + '" oninput="userMaps[this.dataset.uid]=this.value" style="width:100%"></td>';
+    tb.appendChild(tr);
+  });
+}
+
+function updateHint() {
+  var n = 0;
+  Object.values(fieldRoles).forEach(function(r) { if (r !== '-- skip --') n++; });
+  document.getElementById('mappingHint').textContent = n + ' of ' + detectedFields.length + ' fields mapped';
+
+  // Soft warning for missing required fields
+  var roles = Object.values(fieldRoles);
+  var missing = [];
+  if (roles.indexOf('title') < 0) missing.push('"Title / action item" (text)');
+  if (roles.indexOf('status') < 0) missing.push('"Status" (select/dropdown)');
+  var warn = document.getElementById('mappingWarning');
+  var warnText = document.getElementById('mappingWarningText');
+  if (missing.length > 0) {
+    warnText.textContent = missing.join(' and ') + ' must be mapped.';
+    warn.className = '';
+  } else {
+    warn.className = 'hidden';
+  }
+}
+
+function renderSummary() {
+  var c = getCfg();
+  var active = [];
+  detectedFields.forEach(function(f) { if (fieldRoles[f.id] !== '-- skip --') active.push(ROLE_LABELS[fieldRoles[f.id]] || fieldRoles[f.id]); });
+  var statusF = null;
+  detectedFields.forEach(function(f) { if (fieldRoles[f.id]==='status') statusF = f; });
+  var opts = statusF ? Object.values(optionMaps).join(', ') : 'none';
+  var rows = [
+    ['List ID', selectedListId], ['Recipient', c.email], ['Title', c.title],
+    ['Schedule', c.day + ' at ' + c.time + ' ET'],
+    ['Mapped fields', active.join(', ')], ['Status states', opts],
+    ['SharePoint', c.spSite || 'not configured'], ['Dynatrace', c.dtUrl || 'not configured']
+  ];
+  var wrap = document.getElementById('summaryRows');
+  rows.forEach(function(row) {
+    var d = document.createElement('div'); d.className = 'sum-row';
+    d.innerHTML = '<span class="sk">' + row[0] + '</span><span class="sv">' + row[1] + '</span>';
+    wrap.appendChild(d);
+  });
+}
+
+function getCfg() {
+  return {
+    email: document.getElementById('cfgEmail').value.trim(),
+    title: document.getElementById('cfgTitle').value.trim() || 'Weekly Report',
+    day: document.getElementById('cfgDay').value,
+    time: document.getElementById('cfgTime').value || '09:00',
+    spSite: document.getElementById('cfgSpSite').value.trim(),
+    spPath: document.getElementById('cfgSpPath').value.trim() || '/Weekly Reports',
+    dtUrl: document.getElementById('cfgDtUrl').value.trim(),
+    webhook: document.getElementById('cfgWebhook').value.trim()
+  };
+}
+
+function buildPayload() {
+  var c = getCfg();
+  var fields = {};
+  detectedFields.forEach(function(f) {
+    var role = fieldRoles[f.id];
+    if (role && role !== '-- skip --') fields[role] = f.id;
+  });
+  var closedOptId = null;
+  Object.keys(optionMaps).forEach(function(k) { if (optionMaps[k]==='Closed') closedOptId=k; });
+  return {
+    list_id: selectedListId,
+    to_email: c.email,
+    report_title: c.title,
+    fields: fields,
+    status_map: optionMaps,
+    user_map: userMaps,
+    closed_status_id: closedOptId || '',
+    sp_site: c.spSite || '',
+    sp_path: c.spPath || ''
+  };
+}
+
+function renderPayload() {
+  var payload = buildPayload();
+  document.getElementById('payloadPre').textContent = JSON.stringify(payload, null, 2);
+}
+
+function copyPayload() {
+  var payload = buildPayload();
+  var text = JSON.stringify(payload, null, 2);
+  var btn = document.getElementById('copyPayloadBtn');
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(function() {
+      btn.textContent = '✓ Copied!'; btn.className = 'copy-btn copied';
+      setTimeout(function() { btn.textContent = 'Copy'; btn.className = 'copy-btn'; }, 2000);
+    });
+  } else {
+    var ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    btn.textContent = '✓ Copied!'; btn.className = 'copy-btn copied';
+    setTimeout(function() { btn.textContent = 'Copy'; btn.className = 'copy-btn'; }, 2000);
+  }
+}
+
+function sendReportNow() {
+  var c = getCfg();
+  if (!c.webhook) { alert('Enter a Webhook URL in the Configure step.'); return; }
+  if (!c.email)   { alert('Enter a recipient email address.'); return; }
+  var payload = buildPayload();
+  var btn = event.target;
+  var statusEl = document.getElementById('sendStatus');
+  btn.disabled = true;
+  statusEl.style.color = '#6366f1';
+  statusEl.textContent = 'Sending…';
+
+  fetch(c.webhook, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function(r) {
+    btn.disabled = false;
+    if (r.ok || r.status === 202) {
+      statusEl.style.color = '#059669';
+      statusEl.textContent = '✓ Request accepted — your report will arrive by email shortly.';
+    } else {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = '✗ Error ' + r.status + '. Check the Webhook URL and try again.';
+    }
+  }).catch(function(err) {
+    btn.disabled = false;
+    statusEl.style.color = '#dc2626';
+    statusEl.textContent = '✗ Could not reach the webhook: ' + err.message;
+  });
+}
+
+function xp(fieldId, type) {
+  var acc = type==='select' ? 'value' : 'text';
+  return "@{xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/" + acc + ")')}";
+}
+
+// Same as xp() but returns the inner expression only (no @{}) so it can be wrapped
+function xpRaw(fieldId, type) {
+  var acc = type==='select' ? 'value' : 'text';
+  return "xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/" + acc + ")')";
+}
+
+// Wraps a raw PA expression with replace() calls for all mapped user IDs
+// so e.g. "U018K0YAMD5" becomes "Christian Yap" in the output
+function userIdReplace(fieldId) {
+  var inner = xpRaw(fieldId, 'text');
+  var entries = Object.keys(userMaps).filter(function(uid) { return userMaps[uid] && userMaps[uid].trim(); });
+  if (!entries.length) return "@{" + inner + "}";
+  var expr = inner;
+  entries.forEach(function(uid) {
+    var name = userMaps[uid].replace(/'/g, "''");
+    expr = "replace(" + expr + ",'" + uid + "','" + name + "')";
+  });
+  return '@{' + expr + '}';
+}
+
+function statusExpr(fieldId) {
+  var sf = null;
+  detectedFields.forEach(function(f) { if (f.id===fieldId) sf=f; });
+  if (!sf) return '';
+  var entries = Object.keys(sf.options).map(function(k) {
+    var optObj = sf.options[k];
+    var lbl = (optObj && optObj.label) ? optObj.label : k;
+    return [k, lbl];
+  });
+  var raw = "xpath(xml(json(concat('{\"r\":{\"f\":', string(item()?['fields']), '}}}'))), 'string(/r/f[key=\"" + fieldId + "\"]/value)')";
+  var expr = '';
+  var closes = [];
+  entries.forEach(function(entry, i) {
+    var id = entry[0];
+    var mapped = optionMaps[id] || OPTION_NAME_MAP[id] || entry[1];
+    if (i < entries.length - 1) {
+      expr += "if(equals(" + raw + ",'" + id + "'),'" + mapped + "',";
+      closes.push(')');
+    } else {
+      expr += "'" + mapped + "'";
+    }
+  });
+  return '@{' + expr + closes.join('') + '}';
+}
+
+function downloadFlow() {
+  var c = getCfg();
+  var hour = parseInt(c.time.split(':')[0], 10);
+  var tf=null, sf=null, nf=null, of_=null, pf=null, df=null, notesF=null;
+  detectedFields.forEach(function(f) {
+    var r = fieldRoles[f.id];
+    if (r==='title') tf=f; else if (r==='status') sf=f; else if (r==='next_steps') nf=f;
+    else if (r==='owner') of_=f; else if (r==='priority') pf=f; else if (r==='due_date') df=f;
+    else if (r==='notes') notesF=f;
+  });
+
+  var sel = { id: "@item()?['id']" };
+  if (tf) sel.action_item = xp(tf.id, 'text');
+  if (sf) { sel.status_raw = xp(sf.id, 'select'); sel.status = statusExpr(sf.id); }
+  if (nf) sel.next_steps = xp(nf.id, 'text');
+  // Use userIdReplace() for fields that may contain Slack user IDs — it wraps
+  // the XPath expression with replace() calls for every mapped uid → display name
+  if (of_) sel.owner = userIdReplace(of_.id);
+  if (pf) sel.priority = xp(pf.id, 'text');
+  if (df) sel.due = xp(df.id, 'text');
+  if (notesF) sel.notes = xp(notesF.id, 'text');
+
+  var closedOptId = null;
+  Object.keys(optionMaps).forEach(function(k) { if (optionMaps[k]==='Closed') closedOptId=k; });
+
+  var t = tf ? "@{items('STEP_8_Build_HTML_Rows')?['action_item']}" : '(no title)';
+  var s = sf ? "@{items('STEP_8_Build_HTML_Rows')?['status']}" : '';
+  var o = of_ ? "@{items('STEP_8_Build_HTML_Rows')?['owner']}" : '';
+  var n = nf ? "@{items('STEP_8_Build_HTML_Rows')?['next_steps']}" : '';
+  var rowTpl = '<tr>'
+    + '<td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:13px">' + t + '</td>'
+    + '<td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:13px">' + s + '</td>'
+    + '<td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:13px">' + o + '</td>'
+    + '<td style="padding:8px 12px;border-bottom:1px solid #eee;font-size:12px;color:#555">' + n + '</td>'
+    + '</tr>';
+
+  var emailBody = '<div style="font-family:sans-serif;max-width:800px">'
+    + '<h2 style="color:#1a1a2e">' + c.title + '</h2>'
+    + '<p style="color:#64748b;font-size:13px">Generated @{formatDateTime(utcNow(),\'dddd, MMMM d yyyy\')}</p>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:16px">'
+    + '<thead><tr style="background:#f8fafc">'
+    + '<th style="padding:8px 12px;text-align:left;border-bottom:2px solid #e2e8f0">Item</th>'
+    + '<th style="padding:8px 12px;text-align:left;border-bottom:2px solid #e2e8f0">Status</th>'
+    + '<th style="padding:8px 12px;text-align:left;border-bottom:2px solid #e2e8f0">Owner</th>'
+    + '<th style="padding:8px 12px;text-align:left;border-bottom:2px solid #e2e8f0">Next Steps</th>'
+    + '</tr></thead>'
+    + '<tbody>@{variables(\'ActiveRowsHTML\')}</tbody></table></div>';
+
+  var actions = {
+    "STEP_1_Token_Rotation_Placeholder": {
+      type: "Compose", runAfter: {},
+      inputs: "REPLACE THIS: Add your Slack OAuth refresh-token rotation steps here. See docs/build-your-flow.md Section 2."
+    },
+    "STEP_2_HTTP_Fetch_List": {
+      type: "Http", runAfter: { "STEP_1_Token_Rotation_Placeholder": ["Succeeded"] },
+      inputs: { method: "POST", uri: "https://slack.com/api/slackLists.items.list",
+        headers: { "Authorization": "Bearer YOUR_XOXP_TOKEN_HERE", "Content-Type": "application/json; charset=utf-8" },
+        body: { list_id: selectedListId } }
+    },
+    "STEP_3_Parse_JSON": {
+      type: "ParseJson", runAfter: { "STEP_2_HTTP_Fetch_List": ["Succeeded"] },
+      inputs: { content: "@body('STEP_2_HTTP_Fetch_List')", schema: { type: "object", properties: { ok: { type: "boolean" }, items: { type: "array" } } } }
+    },
+    "STEP_4_Select_Fields": {
+      type: "Select", runAfter: { "STEP_3_Parse_JSON": ["Succeeded"] },
+      inputs: { from: "@body('STEP_3_Parse_JSON')?['items']", select: sel }
+    },
+    "STEP_5_Filter_Non_Empty": {
+      type: "Query", runAfter: { "STEP_4_Select_Fields": ["Succeeded"] },
+      inputs: { from: "@body('STEP_4_Select_Fields')", where: "@not(equals(item()?['action_item'],''))" }
+    },
+    "STEP_6_Filter_Active": {
+      type: "Query", runAfter: { "STEP_5_Filter_Non_Empty": ["Succeeded"] },
+      inputs: { from: "@body('STEP_5_Filter_Non_Empty')",
+        where: closedOptId ? "@not(equals(item()?['status_raw'],'" + closedOptId + "'))" : "@not(equals(item()?['action_item'],''))" }
+    },
+    "STEP_7_Init_HTML_Var": {
+      type: "InitializeVariable", runAfter: { "STEP_6_Filter_Active": ["Succeeded"] },
+      inputs: { variables: [{ name: "ActiveRowsHTML", type: "string" }] }
+    },
+    "STEP_8_Build_HTML_Rows": {
+      type: "Foreach", runAfter: { "STEP_7_Init_HTML_Var": ["Succeeded"] },
+      foreach: "@body('STEP_6_Filter_Active')",
+      actions: { Append_Row: { type: "AppendToStringVariable", inputs: { name: "ActiveRowsHTML", value: rowTpl } } }
+    },
+    "STEP_9_Send_Email": {
+      type: "OpenApiConnection", runAfter: { "STEP_8_Build_HTML_Rows": ["Succeeded"] },
+      inputs: {
+        parameters: { "emailMessage/To": c.email,
+          "emailMessage/Subject": c.title + " — @{formatDateTime(utcNow(),'MMMM dd, yyyy')}",
+          "emailMessage/Body": emailBody, "emailMessage/Importance": "Normal" },
+        host: { apiId: "/providers/Microsoft.PowerApps/apis/shared_office365",
+          connectionName: "shared_office365", operationId: "SendEmailV2" },
+        authentication: "@parameters('$authentication')"
+      }
+    }
+  };
+
+  if (c.spSite) {
+    actions["STEP_10_Save_to_SharePoint"] = {
+      type: "OpenApiConnection", runAfter: { "STEP_9_Send_Email": ["Succeeded"] },
+      inputs: {
+        parameters: { dataset: c.spSite,
+          folderPath: c.spPath + "/@{formatDateTime(utcNow(),'yyyy')}",
+          name: "Report-@{formatDateTime(utcNow(),'yyyy-MM-dd')}.html",
+          body: "@{body('STEP_9_Send_Email')}" },
+        host: { apiId: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          connectionName: "shared_sharepointonline", operationId: "CreateFile" },
+        authentication: "@parameters('$authentication')"
+      },
+      runtimeConfiguration: { contentTransfer: { transferMode: "Chunked" } }
+    };
+  }
+
+  if (c.dtUrl) {
+    actions["STEP_11_Dynatrace_BizEvent"] = {
+      type: "Http", runAfter: { "STEP_9_Send_Email": ["Succeeded"] },
+      inputs: {
+        method: "POST", uri: c.dtUrl + "/api/v2/bizevents/ingest",
+        headers: { "Authorization": "Bearer YOUR_DT_API_TOKEN", "Content-Type": "application/json; charset=utf-8" },
+        body: { "event.type": "list.weekly.report", "event.provider": "slack-list-flow",
+          "list.id": selectedListId, "list.name": c.title, "report.week": "@{formatDateTime(utcNow(),'yyyy-WW')}" }
+      }
+    };
+  }
+
+  // ── Build the proper PA package zip ──────────────────────────────────────
+  var flowId     = generateUuid();
+  var telemetryId = generateUuid();
+  var o365ApiId  = generateUuid();
+  var o365ConnId = generateUuid();
+  var now        = new Date().toISOString();
+  var title      = c.title || 'Weekly Report Flow';
+
+  var apisMap = { shared_office365: o365ApiId };
+  var connMap = { shared_office365: o365ConnId };
+  var dependsOn = [o365ApiId, o365ConnId];
+
+  var resourcesObj = {};
+  resourcesObj[o365ApiId] = {
+    id: "/providers/Microsoft.PowerApps/apis/shared_office365",
+    name: "shared_office365", type: "Microsoft.PowerApps/apis",
+    suggestedCreationType: "Existing",
+    details: { displayName: "Office 365 Outlook", iconUri: "https://static.powerapps.com/resource/ppcr/releases/v1.0.1831/1.0.1831.5113/office365/icon.png" },
+    configurableBy: "System", hierarchy: "Child", dependsOn: []
+  };
+  resourcesObj[o365ConnId] = {
+    type: "Microsoft.PowerApps/apis/connections", suggestedCreationType: "Existing", creationType: "Existing",
+    details: { displayName: "Office 365 Outlook", iconUri: "https://static.powerapps.com/resource/ppcr/releases/v1.0.1831/1.0.1831.5113/office365/icon.png" },
+    configurableBy: "User", hierarchy: "Child", dependsOn: [o365ApiId]
+  };
+
+  if (c.spSite) {
+    var spApiId  = generateUuid();
+    var spConnId = generateUuid();
+    apisMap.shared_sharepointonline = spApiId;
+    connMap.shared_sharepointonline = spConnId;
+    dependsOn.push(spApiId, spConnId);
+    resourcesObj[spApiId] = {
+      id: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+      name: "shared_sharepointonline", type: "Microsoft.PowerApps/apis",
+      suggestedCreationType: "Existing",
+      details: { displayName: "SharePoint", iconUri: "https://static.powerapps.com/resource/ppcr/releases/v1.0.1834/1.0.1834.5089/sharepointonline/icon.png" },
+      configurableBy: "System", hierarchy: "Child", dependsOn: []
+    };
+    resourcesObj[spConnId] = {
+      type: "Microsoft.PowerApps/apis/connections", suggestedCreationType: "Existing", creationType: "Existing",
+      details: { displayName: "SharePoint", iconUri: "https://static.powerapps.com/resource/ppcr/releases/v1.0.1834/1.0.1834.5089/sharepointonline/icon.png" },
+      configurableBy: "User", hierarchy: "Child", dependsOn: [spApiId]
+    };
+  }
+
+  resourcesObj[flowId] = {
+    type: "Microsoft.Flow/flows", suggestedCreationType: "New", creationType: "New",
+    details: { displayName: title },
+    configurableBy: "User", hierarchy: "Root", dependsOn: dependsOn
+  };
+
+  var rootManifest = {
+    schema: "1.0",
+    details: { displayName: title, description: "", createdTime: now, packageTelemetryId: telemetryId, creator: "N/A", sourceEnvironment: "" },
+    resources: resourcesObj
+  };
+
+  var flowsManifest = { packageSchemaVersion: "1.0", flowAssets: { assetPaths: [flowId] } };
+
+  // connectionReferences — Embedded source, connectionName = UUID from connectionsMap
+  var connRefs = {
+    shared_office365: {
+      connectionName: o365ConnId,
+      source: "Embedded",
+      id: "/providers/Microsoft.PowerApps/apis/shared_office365",
+      tier: "NotSpecified",
+      apiName: "office365",
+      isProcessSimpleApiReferenceConversionAlreadyDone: false
+    }
+  };
+  if (c.spSite) {
+    connRefs.shared_sharepointonline = {
+      connectionName: spConnId,
+      source: "Embedded",
+      id: "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+      tier: "NotSpecified",
+      apiName: "sharepointonline",
+      isProcessSimpleApiReferenceConversionAlreadyDone: false
+    };
+  }
+
+  var definitionJson = {
+    name: flowId,
+    id: "/providers/Microsoft.Flow/flows/" + flowId,
+    type: "Microsoft.Flow/flows",
+    properties: {
+      apiId: "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      displayName: title,
+      connectionReferences: connRefs,
+      definition: {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        contentVersion: "1.0.0.0",
+        parameters: {
+          "$authentication": { defaultValue: {}, type: "SecureObject" },
+          "$connections": { defaultValue: {}, type: "Object" }
+        },
+        triggers: {
+          Recurrence: {
+            type: "Recurrence",
+            recurrence: { frequency: "Week", interval: 1, timeZone: "Eastern Standard Time", schedule: { weekDays: [c.day], hours: [String(hour)], minutes: [0] } },
+            evaluatedRecurrence: { frequency: "Week", interval: 1, timeZone: "Eastern Standard Time", schedule: { weekDays: [c.day], hours: [String(hour)], minutes: [0] } }
+          }
+        },
+        actions: actions
+      }
+    }
+  };
+
+  if (typeof JSZip === 'undefined') {
+    alert('JSZip library not loaded — check your internet connection and reload the page.');
+    return;
+  }
+
+  var zip = new JSZip();
+  zip.file("manifest.json", JSON.stringify(rootManifest, null, 2));
+  zip.file("Microsoft.Flow/flows/manifest.json", JSON.stringify(flowsManifest, null, 2));
+  zip.file("Microsoft.Flow/flows/" + flowId + "/definition.json", JSON.stringify(definitionJson, null, 2));
+  zip.file("Microsoft.Flow/flows/" + flowId + "/apisMap.json", JSON.stringify(apisMap, null, 2));
+  zip.file("Microsoft.Flow/flows/" + flowId + "/connectionsMap.json", JSON.stringify(connMap, null, 2));
+
+  zip.generateAsync({ type: "blob" }).then(function(content) {
+    var safeName = title.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').substring(0, 40);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(content);
+    a.download = safeName + '_PA_Package.zip';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  });
+}
+
+function generateFullBizEventScript(opts) {
+  // opts: { listId, reportTitle, colsMap, statusMap }
+  // colsMap: { [columnId]: fieldName }  e.g. { "Col0A7...": "action", "Col0B2...": "status", ... }
+  // statusMap: { [optionId]: humanLabel } e.g. { "Opt260...": "Closed", "OptE0...": "In Progress" }
+  var S = JSON.stringify;
+  var lines = [
+    "import { execution } from '@dynatrace-sdk/automation-utils';",
+    "import { queryExecutionClient } from '@dynatrace-sdk/client-query';",
+    "import { businessEventsClient } from '@dynatrace-sdk/client-classic-environment-v2';",
+    "",
+    "// Auto-generated by the Slack List → PA Configurator",
+    "const COLS = " + S(opts.colsMap, null, 2) + ";",
+    "const STATUS = " + S(opts.statusMap, null, 2) + ";",
+    "const PRIORITY_LABEL = { 1: 'Low', 2: 'Medium', 3: 'High' };",
+    "",
+    "const clip = (s, n) => (typeof s === 'string' && s.length > n ? s.slice(0, n) + '\\u2026' : s);",
+    "",
+    "function isoWeek(d) {",
+    "  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));",
+    "  const day = t.getUTCDay() || 7;",
+    "  t.setUTCDate(t.getUTCDate() + 4 - day);",
+    "  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));",
+    "  const week = Math.ceil(((t - yearStart) / 86400000 + 1) / 7);",
+    "  return t.getUTCFullYear() + '-W' + String(week).padStart(2, '0');",
+    "}",
+    "",
+    "async function dql(query) {",
+    "  let res = await queryExecutionClient.queryExecute({",
+    "    body: { query, requestTimeoutMilliseconds: 30000, fetchTimeoutSeconds: 30 }",
+    "  });",
+    "  let guard = 0;",
+    "  while (!res.result && res.requestToken && guard++ < 30) {",
+    "    await new Promise(r => setTimeout(r, 1000));",
+    "    res = await queryExecutionClient.queryPoll({",
+    "      requestToken: res.requestToken,",
+    "      requestTimeoutMilliseconds: 30000",
+    "    });",
+    "  }",
+    "  return res.result?.records ?? [];",
+    "}",
+    "",
+    "export default async function () {",
+    "  const ex = await execution();",
+    "  const res = await ex.result('http_request_1');",
+    "  const raw = typeof res?.body === 'string' ? JSON.parse(res.body) : (res?.body ?? res);",
+    "  const items = raw?.items ?? [];",
+    "",
+    "  const now = new Date();",
+    "  const week = isoWeek(now);",
+    "  const todayMs = now.getTime();",
+    "",
+    "  const rows = [];",
+    "  for (const it of items) {",
+    "    const o = { id: it.id, action: '', status: '', priority: 0, owner: '',",
+    "                requestor: '', next_steps: '', notes: '', due: '',",
+    "                updated_ts: Number(it.updated_timestamp ?? 0) };",
+    "",
+    "    for (const f of it.fields ?? []) {",
+    "      const key = COLS[f.column_id];",
+    "      if (!key) continue;",
+    "      if (key === 'status')   o.status = STATUS[f.select?.[0]] ?? '';",
+    "      else if (key === 'priority') o.priority = f.rating?.[0] ?? f.value ?? 0;",
+    "      else if (key === 'due') o.due = f.date?.[0] ?? '';",
+    "      else o[key] = (f.text ?? '').replace(/\\s+/g, ' ').trim();",
+    "    }",
+    "    if (!o.action && it.title) o.action = it.title;",
+    "    if (!o.action) continue;",
+    "",
+    "    o.is_closed = o.status === 'Closed';",
+    "    o.next_steps = clip(o.next_steps, 400);",
+    "    o.notes      = clip(o.notes, 400);",
+    "    o.owner      = o.owner || 'Unassigned';",
+    "    o.updated_iso = o.updated_ts ? new Date(o.updated_ts * 1000).toISOString() : '';",
+    "    o.age_days    = o.updated_ts ? Math.floor((todayMs - o.updated_ts * 1000) / 86400000) : -1;",
+    "",
+    "    if (o.due) {",
+    "      const dueMs = Date.parse(o.due + 'T00:00:00Z');",
+    "      o.days_overdue = Number.isNaN(dueMs) ? 0 : Math.floor((todayMs - dueMs) / 86400000);",
+    "      o.overdue = o.days_overdue > 0;",
+    "    } else { o.days_overdue = 0; o.overdue = false; }",
+    "",
+    "    rows.push(o);",
+    "  }",
+    "  rows.sort((a, b) => (b.priority - a.priority) || (b.updated_ts - a.updated_ts));",
+    "",
+    "  const active   = rows.filter(r => !r.is_closed);",
+    "  const closedNow = rows.filter(r => r.is_closed);",
+    "  const counts = {",
+    "    open:        active.filter(r => r.status === 'Open').length,",
+    "    in_progress: active.filter(r => r.status === 'In Progress').length,",
+    "    on_hold:     active.filter(r => r.status === 'On-Hold').length,",
+    "    closed:      closedNow.length",
+    "  };",
+    "",
+    "  // ── Prior-week snapshot for change tracking ───────────────────────",
+    "  const existing = await dql(",
+    "    'fetch bizevents, from: -60d | filter event.type == \"cpl.snapshot\" and cpl.week == \"' + week + '\" | limit 1 | fields timestamp'",
+    "  );",
+    "  const alreadyStored = existing.length > 0;",
+    "",
+    "  const priorSnaps = await dql(",
+    "    'fetch bizevents, from: -60d | filter event.type == \"cpl.snapshot\" | sort timestamp desc | limit 2 | fields cpl.week, cpl.active, cpl.in_progress, cpl.open, cpl.on_hold, cpl.keys'",
+    "  );",
+    "  const priorSnap = priorSnaps.find(r => r['cpl.week'] !== week);",
+    "  const priorWeek = priorSnap ? priorSnap['cpl.week'] : null;",
+    "  const firstRun  = !priorSnap;",
+    "  const priorKeys = priorSnap ? (priorSnap['cpl.keys'] || '').split(';').filter(Boolean) : [];",
+    "  const priorIds  = new Set(priorKeys.map(k => k.split('~')[0]));",
+    "  const priorCounts = priorSnap ? {",
+    "    active:      Number(priorSnap['cpl.active']     ?? 0),",
+    "    in_progress: Number(priorSnap['cpl.in_progress'] ?? 0),",
+    "    open:        Number(priorSnap['cpl.open']        ?? 0),",
+    "    on_hold:     Number(priorSnap['cpl.on_hold']     ?? 0)",
+    "  } : null;",
+    "",
+    "  const curIds     = new Set(rows.map(r => r.id));",
+    "  const newItems   = active.filter(r => !priorIds.has(r.id));",
+    "  const removedIds = [...priorIds].filter(id => !curIds.has(id));",
+    "  const priorKeyMap = {};",
+    "  priorKeys.forEach(k => { const [id,,st] = k.split('~'); priorKeyMap[id] = st; });",
+    "  const changedItems = rows.filter(r => priorKeyMap[r.id] && priorKeyMap[r.id] !== r.status);",
+    "  const newlyClosed  = rows.filter(r => r.is_closed && priorKeyMap[r.id] && priorKeyMap[r.id] !== 'Closed');",
+    "",
+    "  if (!alreadyStored) {",
+    "    const itemEvents = rows.map(r => ({",
+    "      'event.type': 'cpl.item',",
+    "      'event.provider': 'cpl-weekly',",
+    "      'cpl.week': week,",
+    "      'cpl.id': r.id,",
+    "      'cpl.action': r.action,",
+    "      'cpl.status': r.status,",
+    "      'cpl.priority': r.priority,",
+    "      'cpl.priority_label': PRIORITY_LABEL[r.priority] ?? 'Unset',",
+    "      'cpl.owner': r.owner,",
+    "      'cpl.requestor': r.requestor,",
+    "      'cpl.next_steps': r.next_steps,",
+    "      'cpl.due': r.due,",
+    "      'cpl.updated_at': r.updated_iso,",
+    "      'cpl.age_days': r.age_days,",
+    "      'cpl.overdue': r.overdue,",
+    "      'cpl.days_overdue': r.days_overdue,",
+    "      'cpl.is_closed': r.is_closed",
+    "    }));",
+    "    for (let i = 0; i < itemEvents.length; i += 20) {",
+    "      await businessEventsClient.ingest({ body: itemEvents.slice(i, i + 20), type: 'application/json; charset=utf-8' });",
+    "    }",
+    "    await businessEventsClient.ingest({",
+    "      body: {",
+    "        'event.type': 'cpl.snapshot', 'event.provider': 'cpl-weekly',",
+    "        'cpl.week': week, 'cpl.prior_week': priorWeek ?? '',",
+    "        'cpl.total': rows.length, 'cpl.active': active.length,",
+    "        'cpl.open': counts.open, 'cpl.in_progress': counts.in_progress,",
+    "        'cpl.on_hold': counts.on_hold, 'cpl.closed': counts.closed,",
+    "        'cpl.new_count': newItems.length, 'cpl.changed_count': changedItems.length,",
+    "        'cpl.newly_closed_count': newlyClosed.length, 'cpl.removed_count': removedIds.length,",
+    "        'cpl.net_change': priorCounts ? active.length - priorCounts.active : 0,",
+    "        'cpl.overdue_count': active.filter(r => r.overdue).length,",
+    "        'cpl.keys': rows.map(r => r.id + '~' + r.updated_ts + '~' + r.status).join(';')",
+    "      },",
+    "      type: 'application/json; charset=utf-8'",
+    "    });",
+    "  }",
+    "",
+    "  // ── Build human-readable summary ──────────────────────────────────",
+    "  const lines = [];",
+    "  lines.push('Week: ' + week);",
+    "  lines.push('Active: ' + active.length + ' (' + counts.in_progress + ' in progress, ' +",
+    "    counts.open + ' open, ' + counts.on_hold + ' on-hold). ' +",
+    "    active.filter(r => r.overdue).length + ' past due. ' +",
+    "    counts.closed + ' items are Closed in the list overall.');",
+    "  if (firstRun) {",
+    "    lines.push('No prior week on record — this is the baseline snapshot.');",
+    "  } else {",
+    "    lines.push('Prior week (' + priorWeek + '): ' + priorCounts.active + ' active.');",
+    "    lines.push('Net change: ' + (active.length - priorCounts.active) +",
+    "      '. Completed: ' + newlyClosed.length + '. Deleted: ' + removedIds.length + '.');",
+    "    lines.push('New this week (' + newItems.length + '): ' +",
+    "      (newItems.length ? newItems.slice(0, 10).map(r => r.action).join('; ') : 'none'));",
+    "    lines.push('Updated (' + changedItems.length + '): ' +",
+    "      (changedItems.length ? changedItems.slice(0, 10).map(r => r.action).join('; ') : 'none'));",
+    "    lines.push('Completed (' + newlyClosed.length + '): ' +",
+    "      (newlyClosed.length ? newlyClosed.slice(0, 10).map(r => r.action).join('; ') : 'none'));",
+    "  }",
+    "  const stalest = active.filter(r => r.age_days >= 0).sort((a, b) => b.age_days - a.age_days).slice(0, 5);",
+    "  if (stalest.length) lines.push('Longest untouched: ' + stalest.map(r => r.action + ' (' + r.age_days + 'd, ' + r.status + ')').join('; '));",
+    "  const overdue = active.filter(r => r.overdue).sort((a, b) => b.days_overdue - a.days_overdue).slice(0, 5);",
+    "  if (overdue.length) lines.push('Past due: ' + overdue.map(r => r.action + ' (' + r.days_overdue + 'd late, owner ' + r.owner + ')').join('; '));",
+    "  lines.push('Snapshot written this run: ' + !alreadyStored);",
+    "",
+    "  const summaryText = clip(lines.join('\\n'), 3600);",
+    "  await businessEventsClient.ingest({",
+    "    body: { 'event.type': 'cpl.summary', 'event.provider': 'cpl-weekly', 'cpl.week': week, 'cpl.summary': summaryText },",
+    "    type: 'application/json; charset=utf-8'",
+    "  });",
+    "  return summaryText;",
+    "}"
+  ];
+  return lines.join('\n');
+}
+
+function downloadDTWorkflow() {
+  var c = getCfg();
+  if (!c.webhook) { alert('Enter a Webhook URL in the Configure step first.'); return; }
+
+  // Build COLS map: { [columnId]: fieldName }
+  // role 'title' maps to 'action' in the workflow
+  var roleToField = { title: 'action', status: 'status', priority: 'priority',
+    next_steps: 'next_steps', owner: 'owner', requestor: 'requestor',
+    due_date: 'due', notes: 'notes' };
+  var colsMap = {};
+  detectedFields.forEach(function(f) {
+    var role = fieldRoles[f.id];
+    if (role && roleToField[role]) colsMap[f.id] = roleToField[role];
+  });
+
+  // Build STATUS map: { [optionId]: humanLabel }  (optionMaps is already this shape)
+  var statusMap = {};
+  Object.keys(optionMaps).forEach(function(k) { statusMap[k] = optionMaps[k]; });
+
+  var payload = buildPayload();
+
+  // Cron expression
+  var dayMap = {Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5};
+  var dayNum = dayMap[c.day] || 4;
+  var timeParts = c.time.split(':');
+  var hour = parseInt(timeParts[0] || '9', 10);
+  var min  = parseInt(timeParts[1] || '0', 10);
+  var cronExpr = min + ' ' + hour + ' * * ' + dayNum;
+  var today = new Date().toISOString().slice(0, 10);
+
+  var workflow = {
+    title: c.title + ' — Weekly Workflow',
+    description: 'Auto-generated by the Slack List → PA Configurator. Schema v4. Sends the weekly CPL email via Power Automate, then ingests cpl.item + cpl.snapshot + cpl.summary bizevents into Dynatrace for the CPL Dashboard.',
+    tasks: {
+      http_request_1: {
+        name: 'http_request_1',
+        action: 'dynatrace.automations:http-function',
+        description: 'Fetch current Slack List items',
+        active: true,
+        input: {
+          method: 'POST',
+          url: 'https://slack.com/api/slackLists.items.list',
+          headers: { 'Content-Type': 'application/json' },
+          authentication: { type: 'CREDENTIALS_VAULT', tokenSecretId: 'SLACK_CPL_ACCESS_TOKEN_ID' },
+          payload: JSON.stringify({ list_id: selectedListId })
+        },
+        position: { x: 0, y: 1 },
+        predecessors: [],
+        conditions: { states: {}, custom: '' }
+      },
+      trigger_pa_report: {
+        name: 'trigger_pa_report',
+        action: 'dynatrace.automations:http-function',
+        description: 'POST to CPL Report API — generates weekly email and uploads HTML to SharePoint',
+        active: true,
+        input: {
+          method: 'POST',
+          url: c.webhook,
+          headers: { 'Content-Type': 'application/json' },
+          payload: JSON.stringify(payload)
+        },
+        position: { x: 2, y: 1 },
+        predecessors: [],
+        conditions: { states: {}, custom: '' }
+      },
+      bizevent_ingest: {
+        name: 'bizevent_ingest',
+        action: 'dynatrace.automations:run-javascript',
+        description: 'Process Slack items and ingest cpl.item + cpl.snapshot + cpl.summary bizevents. Deduplicates by week.',
+        active: true,
+        input: {
+          script: generateFullBizEventScript({ colsMap: colsMap, statusMap: statusMap })
+        },
+        position: { x: 0, y: 2 },
+        predecessors: ['http_request_1'],
+        conditions: { states: { http_request_1: 'SUCCESS' }, custom: '' }
+      }
+    },
+    trigger: {
+      schedule: {
+        rule: null,
+        triggerType: 'FIXED',
+        isActive: false,
+        isFaulty: false,
+        nextExecution: null,
+        filterParameters: {
+          earliestStart: today,
+          earliestStartTime: c.time + ':00',
+          fixedOffset: '0',
+          intervalMinutes: null,
+          cronExpression: cronExpr,
+          timezone: 'US/Eastern',
+          workdays: 'ALL'
+        },
+        unknownPeriodicity: false
+      }
+    },
+    schemaVersion: 4,
+    type: 'STANDARD',
+    isActive: false,
+    isPrivate: false
+  };
+
+  var text = JSON.stringify(workflow, null, 2);
+  var blob = new Blob([text], { type: 'application/json' });
+  var safeName = c.title.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 40);
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = safeName + '_DT_Workflow.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+function downloadVaultUpdateFlow() {
+  // PA flow JSON that updates DT Credential Vault entries with fresh Slack tokens.
+  // User imports this into Power Automate and calls it from their daily rotation flow.
+  var flow = {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {},
+    "triggers": {
+      "manual": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "access_token": { "type": "string" },
+              "refresh_token": { "type": "string" }
+            },
+            "required": ["access_token", "refresh_token"]
+          }
+        }
+      }
+    },
+    "actions": {
+      "Initialize_DT_Env_URL": {
+        "runAfter": {},
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [{
+            "name": "dtEnvironmentUrl",
+            "type": "string",
+            "value": "https://YOUR_ENV_ID.apps.dynatrace.com"
+          }]
+        },
+        "description": "CONFIGURE: Replace with your DT environment base URL"
+      },
+      "Initialize_DT_API_Token": {
+        "runAfter": { "Initialize_DT_Env_URL": ["Succeeded"] },
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [{
+            "name": "dtApiToken",
+            "type": "string",
+            "value": "YOUR_DT_API_TOKEN_WITH_CREDENTIALVAULT_WRITE"
+          }]
+        },
+        "description": "CONFIGURE: DT API token with credentialVault.write scope (DT → Access Tokens → Generate)"
+      },
+      "Initialize_Access_Token_Cred_ID": {
+        "runAfter": { "Initialize_DT_API_Token": ["Succeeded"] },
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [{
+            "name": "accessTokenCredId",
+            "type": "string",
+            "value": "CREDENTIALS_VAULT-XXXXXXXXXXXXXXXXX"
+          }]
+        },
+        "description": "CONFIGURE: Credential ID of your slack-cpl-access-token entry in DT Credential Vault"
+      },
+      "Initialize_Refresh_Token_Cred_ID": {
+        "runAfter": { "Initialize_Access_Token_Cred_ID": ["Succeeded"] },
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [{
+            "name": "refreshTokenCredId",
+            "type": "string",
+            "value": "CREDENTIALS_VAULT-YYYYYYYYYYYYYYYYY"
+          }]
+        },
+        "description": "CONFIGURE: Credential ID of your slack-cpl-refresh-token entry in DT Credential Vault"
+      },
+      "Update_Access_Token_in_DT_Vault": {
+        "runAfter": { "Initialize_Refresh_Token_Cred_ID": ["Succeeded"] },
+        "type": "Http",
+        "inputs": {
+          "method": "PUT",
+          "uri": "@{concat(variables('dtEnvironmentUrl'), '/api/v2/credentials/', variables('accessTokenCredId'))}",
+          "headers": {
+            "Authorization": "@{concat('Api-Token ', variables('dtApiToken'))}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "name": "slack-cpl-access-token",
+            "type": "TOKEN",
+            "token": "@{triggerBody()?['access_token']}"
+          }
+        }
+      },
+      "Update_Refresh_Token_in_DT_Vault": {
+        "runAfter": { "Update_Access_Token_in_DT_Vault": ["Succeeded"] },
+        "type": "Http",
+        "inputs": {
+          "method": "PUT",
+          "uri": "@{concat(variables('dtEnvironmentUrl'), '/api/v2/credentials/', variables('refreshTokenCredId'))}",
+          "headers": {
+            "Authorization": "@{concat('Api-Token ', variables('dtApiToken'))}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "name": "slack-cpl-refresh-token",
+            "type": "TOKEN",
+            "token": "@{triggerBody()?['refresh_token']}"
+          }
+        }
+      },
+      "Respond_200": {
+        "runAfter": { "Update_Refresh_Token_in_DT_Vault": ["Succeeded"] },
+        "type": "Response",
+        "inputs": {
+          "statusCode": 200,
+          "body": { "ok": true, "message": "DT Credential Vault updated with fresh Slack tokens." }
+        }
+      }
+    },
+    "outputs": {}
+  };
+  var blob = new Blob([JSON.stringify(flow, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'CPL_Update_DT_Vault.json';
+  a.click();
+}
+
+function downloadDashboard() {
+  // CPL Dashboard JSON — imports directly into DT via Dashboards → ⋮ → Import
+  // Format: raw content JSON (tiles/layouts/variables at top level, no name/type wrapper)
+  var dashboard = {"tiles":{"0":{"content":"# CPL Weekly Engagement Backlog\n\nActive items from the Slack CPL list, snapshotted weekly by the workflow. Closed items are retained in Dynatrace so throughput and history can be charted.\n\n**Filters** apply to the workload tiles only. Keep all values selected — an empty picker returns no rows. `minAge` filters to items untouched for at least that many days.\n\n**(all items)** tiles read the weekly rollup or the Closed set directly and ignore filters. Trend tiles use the dashboard timeframe (set to 90d+ for history).\n\nPer-item tiles deduplicate on item id and keep the newest event, so re-running the workflow in the same week is safe.","title":"","type":"markdown"},"1":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize activeItems = count()","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Active","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Active","recordField":"activeItems"}}},"2":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| filter cpl.days_overdue > 0\n| summarize pastDue = count()","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Past due","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Past due","recordField":"pastDue"}}},"3":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp desc\n| limit 1\n| fields newItems = toLong(cpl.new_count)","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"New this week (all items)","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"New","recordField":"newItems"}}},"4":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp desc\n| limit 1\n| fieldsAdd completed = toLong(coalesce(cpl.newly_closed_count, 0))\n| fields completed","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Completed this week (all items)","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Completed","recordField":"completed"}}},"5":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp desc\n| limit 1\n| fields netChange = toLong(cpl.net_change)","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Net change vs last week (all items)","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Net change","recordField":"netChange"}}},"6":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status == \"Closed\"\n| summarize closedTotal = count()","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Closed in list (all items)","type":"data","visualization":"singleValue","visualizationSettings":{"autoSelectVisualization":false,"singleValue":{"label":"Closed","recordField":"closedTotal"}}},"7":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {status = cpl.status}\n| sort items desc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"By status","type":"data","visualization":"pieChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"status","valueAxisLabel":"items"}}}},"8":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {priorityRank = cpl.priority, priority = cpl.priority_label}\n| sort priorityRank desc\n| fieldsRemove priorityRank","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"By priority","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"priority","valueAxisLabel":"items"}}}},"9":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {owner = cpl.owner}\n| sort items desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Workload by owner","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"owner","valueAxisLabel":"items"}}}},"10":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {requestor = requestorName}\n| sort items desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"By requestor","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"requestor","valueAxisLabel":"items"}}}},"11":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| fieldsAdd bucketRank = if(cpl.age_days < 14, 1, else: if(cpl.age_days < 30, 2, else: if(cpl.age_days < 60, 3, else: if(cpl.age_days < 90, 4, else: 5))))\n| fieldsAdd bucket = if(bucketRank == 1, \"0-13d\", else: if(bucketRank == 2, \"14-29d\", else: if(bucketRank == 3, \"30-59d\", else: if(bucketRank == 4, \"60-89d\", else: \"90d+\"))))\n| summarize items = count(), by: {bucketRank, bucket}\n| sort bucketRank asc\n| fieldsRemove bucketRank","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Age distribution","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"age","valueAxisLabel":"items"}}}},"12":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp asc\n| fields timestamp, active = cpl.active, closed = cpl.closed, inProgress = cpl.in_progress, open = cpl.open, onHold = cpl.on_hold","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Active and closed over time (all items)","type":"data","visualization":"lineChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"gapPolicy":"connect"}}},"13":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents\n| filter event.type == \"cpl.snapshot\"\n| sort timestamp asc\n| fields week = cpl.week, new = toLong(cpl.new_count), completed = toLong(coalesce(cpl.newly_closed_count, 0)), updated = toLong(cpl.changed_count)","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Throughput per week (all items)","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"week","valueAxisLabel":"items"}}}},"14":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| fields priorityRank = cpl.priority, action = cpl.action, status = cpl.status, priority = cpl.priority_label, owner = cpl.owner, requestor = requestorName, due = cpl.due, ageDays = cpl.age_days, nextSteps = cpl.next_steps\n| sort priorityRank desc, ageDays desc\n| fieldsRemove priorityRank","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Active engagements","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false,"table":{"lineWrapIds":[["nextSteps"]]}}},"15":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| fields action = cpl.action, status = cpl.status, priority = cpl.priority_label, owner = cpl.owner, ageDays = cpl.age_days\n| sort ageDays desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Longest untouched","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false}},"16":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| filter cpl.days_overdue > 0\n| fields action = cpl.action, owner = cpl.owner, requestor = requestorName, status = cpl.status, due = cpl.due, daysOverdue = cpl.days_overdue\n| sort daysOverdue desc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Past due detail","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false}},"17":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| filter cpl.status == \"On-Hold\"\n| fields action = cpl.action, owner = cpl.owner, priority = cpl.priority_label, ageDays = cpl.age_days, nextSteps = cpl.next_steps\n| sort ageDays desc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"On-Hold, oldest first","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false,"table":{"lineWrapIds":[["nextSteps"]]}}},"18":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| filter in(cpl.owner, array($owner))\n| filter in(cpl.status, array($status))\n| filter in(cpl.priority_label, array($priority))\n| filter in(requestorName, array($requestor))\n| filter cpl.age_days >= toLong($minAge)\n| summarize items = count(), by: {owner = cpl.owner, status = cpl.status}\n| sort items desc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Owner by status","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false}},"19":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status == \"Closed\"\n| summarize completed = count(), by: {owner = cpl.owner}\n| sort completed desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Completed by owner (all items)","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"owner","valueAxisLabel":"completed"}}}},"20":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status == \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| summarize completed = count(), by: {requestor = requestorName}\n| sort completed desc\n| limit 15","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Completed by requestor (all items)","type":"data","visualization":"categoricalBarChart","visualizationSettings":{"autoSelectVisualization":false,"chartSettings":{"categoricalBarChartSettings":{"categoryAxisLabel":"requestor","valueAxisLabel":"completed"}}}},"21":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status == \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| fields action = cpl.action, priority = cpl.priority_label, owner = cpl.owner, requestor = requestorName, due = cpl.due, daysSinceUpdate = cpl.age_days, nextSteps = cpl.next_steps\n| sort daysSinceUpdate asc","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Closed items (all items)","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false,"table":{"lineWrapIds":[["nextSteps"]]}}},"23":{"davis":{"davisVisualization":{"isAvailable":true}},"query":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.summary\"\n| sort timestamp desc\n| limit 5\n| fields week = cpl.week, summary = cpl.summary","querySettings":{"defaultSamplingRatio":10,"defaultScanLimitGbytes":500,"enableSampling":false,"maxResultMegaBytes":1,"maxResultRecords":1000},"title":"Weekly summary (all items)","type":"data","visualization":"table","visualizationSettings":{"autoSelectVisualization":false,"table":{"columnWidths":{"[\"summary\"]":1410},"lineWrapIds":[["summary"]]}}}},"variables":[{"editable":true,"input":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| summarize items = count(), by: {cpl.owner}\n| fields owner = cpl.owner\n| sort owner asc","key":"owner","multiple":true,"name":"Owner","type":"query","version":3,"visible":true},{"editable":true,"input":"fetch bizevents, from: -8d\n| filter event.type == \"cpl.item\"\n| sort timestamp desc\n| dedup {cpl.id}\n| filter cpl.status != \"Closed\"\n| fieldsAdd requestorName = if(cpl.requestor == \"\", \"Unspecified\", else: cpl.requestor)\n| summarize items = count(), by: {requestorName}\n| fields requestor = requestorName\n| sort requestor asc","key":"requestor","multiple":true,"name":"Requestor","type":"query","version":3,"visible":true},{"editable":true,"input":"Open,In Progress,On-Hold","key":"status","multiple":true,"name":"Status","type":"csv","version":3,"visible":true},{"editable":true,"input":"High,Medium,Low,Unset","key":"priority","multiple":true,"name":"Priority","type":"csv","version":3,"visible":true},{"editable":true,"input":"0,14,30,60,90,120","key":"minAge","multiple":false,"name":"Min age (days)","type":"csv","version":3,"visible":true},{"editable":true,"key":"search","name":"Search","type":"text","version":3,"visible":true}],"annotations":[],"settings":{},"layouts":{"0":{"h":4,"w":24,"x":0,"y":0},"1":{"h":4,"w":4,"x":0,"y":4},"2":{"h":4,"w":4,"x":4,"y":4},"3":{"h":4,"w":4,"x":8,"y":4},"4":{"h":4,"w":4,"x":12,"y":4},"5":{"h":4,"w":4,"x":16,"y":4},"6":{"h":4,"w":4,"x":20,"y":4},"7":{"h":6,"w":8,"x":0,"y":8},"8":{"h":6,"w":8,"x":8,"y":8},"9":{"h":6,"w":8,"x":16,"y":8},"10":{"h":6,"w":12,"x":0,"y":14},"11":{"h":6,"w":12,"x":12,"y":14},"12":{"h":6,"w":12,"x":0,"y":20},"13":{"h":6,"w":12,"x":12,"y":20},"14":{"h":9,"w":24,"x":0,"y":26},"15":{"h":7,"w":12,"x":0,"y":35},"16":{"h":7,"w":12,"x":12,"y":35},"17":{"h":7,"w":12,"x":0,"y":42},"18":{"h":7,"w":12,"x":12,"y":42},"19":{"h":6,"w":12,"x":0,"y":49},"20":{"h":6,"w":12,"x":12,"y":49},"21":{"h":8,"w":24,"x":0,"y":55},"23":{"h":9,"w":24,"x":0,"y":63}},"version":22,"baseQueries":[],"rows":[]};
+
+  var text = JSON.stringify(dashboard, null, 2);
+  var blob = new Blob([text], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'CPL_Dashboard.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+function generateUuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+function goStep(n) {
+  if (n===4) {
+    var hasTitle = false;
+    Object.values(fieldRoles).forEach(function(r) { if (r==='title') hasTitle=true; });
+    if (!hasTitle) { alert('Map at least one field as "Title / Name" before continuing.'); return; }
+  }
+  if (n===5) {
+    if (!document.getElementById('cfgEmail').value.trim()) { alert('Enter a recipient email address.'); return; }
+    document.getElementById('summaryRows').innerHTML = '';
+    renderSummary();
+    renderPayload();
+    var hasWebhook = !!document.getElementById('cfgWebhook').value.trim();
+    document.getElementById('sendNowCard').className = hasWebhook ? 'card' : 'card hidden';
+    document.getElementById('dtWorkflowCard').className = hasWebhook ? 'card' : 'card hidden';
+    document.getElementById('credVaultCard').style.display = hasWebhook ? '' : 'none';
+    document.getElementById('dtVaultFlowCard').style.display = hasWebhook ? '' : 'none';
+    // Populate token displays in credential vault card
+    if (hasWebhook) {
+      document.getElementById('vaultAccessTokenDisplay').textContent = slackToken || '(not available — re-connect Slack)';
+      document.getElementById('vaultRefreshTokenDisplay').textContent = slackRefreshToken || '(not available — re-connect Slack)';
+    }
+    document.getElementById('sendStatus').textContent = '';
+  }
+  [1,2,3,4,5].forEach(function(i) {
+    document.getElementById('step'+i).className = i===n ? '' : 'hidden';
+    var t = document.getElementById('tab'+i);
+    t.className = 'step-tab' + (i===n ? ' active' : i<n ? ' done' : '');
+  });
+}
+
+function startOver() {
+  detectedFields=[]; fieldRoles={}; optionMaps={}; selectedListId=''; selectedListName='';
+  goStep(2);
+}
+</script>
+</body>
+</html>
